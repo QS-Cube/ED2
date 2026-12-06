@@ -19,6 +19,8 @@ program main
   !
   write(*,'(" ### Set THS. ")')
   if(NODmax>0)then
+    if(cum_ltd_rep_combination(NOS,NODmax)>huge(THS)) &
+      error stop 'Raw basis dimension exceeds default INTEGER index range'
     THS = cum_ltd_rep_combination(NOS,NODmax)
   else
     THS = 1

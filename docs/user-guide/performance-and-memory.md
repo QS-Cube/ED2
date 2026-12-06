@@ -15,6 +15,56 @@ and a suitable verification run are recommended. A valid spatial
 symmetry must commute with the entire Hamiltonian, including all
 oriented DM couplings and fields.
 
+## Symmetry-basis preparation (development branch)
+
+The generic basis optimization retains the six input permutation slots and the
+existing ordered-word enumeration, colexicographic representative convention,
+normalization and first-minimizing-word convention. It does not introduce a
+cubic-specific symmetry interface. It includes:
+
+- inverse-generator rejection of nonrepresentative candidates;
+- streaming enumeration of bounded occupations with ordered chunk assembly;
+- maximum-image screening and prefix lower bounds for exact pruning of
+  ordered symmetry words;
+- a bounded prefix-word bitset index for inputs with weak site-order bounds.
+
+The current development implementation uses these controls independently of
+Hamiltonian cache settings:
+
+| Environment variable | Default | Choices / purpose |
+| --- | --- | --- |
+| `ED2_BASIS_PREFILTER` | `1` | `0` disables inverse-image screening |
+| `ED2_BASIS_ENGINE` | `stream` | `legacy` selects the earlier allocator |
+| `ED2_BASIS_KERNEL` | `screened` | `reference`, `screened`, `ordered`, `powers` |
+| `ED2_SYMMETRY_ENGINE` | `auto` | `reference`, `pruned`, `indexed`, `auto` |
+| `ED2_BASIS_CHUNK` | automatic | Positive integer override for streaming chunk size |
+
+The `reference` symmetry engine retains the previous v2 word-search kernel;
+it does not independently switch off the streaming allocator or prefilter.
+For exact word pruning, the declared generator periods must close and each
+permutation must fix padding site zero. Automatic dispatch bounds prefix-index
+storage at 64 MiB and the prefix length at 4096 words, and falls back when the
+index is unsuitable. The selected strategy is printed as
+`ED2_SYMMETRY_STRATEGY`. The performance heuristic is not an assertion that
+one strategy is fastest for all inputs.
+
+The bounded-composition tables use 64-bit counts, while representative
+indices and the BLAS/LAPACK interface retain default-integer (LP64) indexing.
+The raw basis dimension must fit that index range. This change is not general
+support for arbitrarily large Hilbert spaces or unbounded group order.
+
+For a GNU Fortran regression of representative ranks, occupation lists,
+normalization and symmetry-word indices against independent enumeration, run:
+
+```bash
+python3 tests/audit_basis_symmetry.py --fc gfortran
+```
+
+The test covers mixed local capacities, zero-capacity sites, complex phases,
+empty sectors, noncommuting cubic generators, relabelled sites, parallel
+execution and repeated setup. Numerical agreement does not by itself certify
+that user-supplied symmetry operations preserve a particular Hamiltonian.
+
 ## Check the basic run first
 
 Start from a known working input deck:

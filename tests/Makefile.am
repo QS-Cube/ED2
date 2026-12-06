@@ -7,6 +7,7 @@ EXTRA_DIST = test_ex1.sh test_common.sh \
              test_common_strict.sh check_eigenvalues.awk \
              audit_physics_regression.py audit_runtime_regression.py \
              audit_wavefunction_io.f90 audit_basis_driver.f90 \
+             audit_basis_symmetry.py audit_basis_symmetry_driver.f90 \
              audit_multivector_local_mag.f90 \
              verify_ex9.py check_release_metadata.py \
              release_archive_preflight.py test_release_guards.py \
