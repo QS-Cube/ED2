@@ -7,6 +7,7 @@ on:
       - "source/ham2vec.f90"
       - "tests/cpc_csr_direct_build_regression.py"
       - "tests/cpc_csr_direct_legacy_crossbuild.py"
+      - "tests/cpc_cache_hotpath_regression.py"
       - "tests/large_capacity/**"
       - ".github/workflows/main-csr-direct.yml"
   pull_request:
@@ -14,6 +15,7 @@ on:
       - "source/ham2vec.f90"
       - "tests/cpc_csr_direct_build_regression.py"
       - "tests/cpc_csr_direct_legacy_crossbuild.py"
+      - "tests/cpc_cache_hotpath_regression.py"
       - "tests/large_capacity/**"
       - ".github/workflows/main-csr-direct.yml"
   workflow_dispatch:
@@ -48,6 +50,45 @@ jobs:
             tests/cpc_csr_matvec_driver.f90 \
             source/ed2_kinds.o source/input_param.o source/lex_symmetry.o source/state_lists.o source/ham2vec.o \
             -llapack -lopenblas
+      - name: Checkout exact main before cache hot-path optimization
+        uses: actions/checkout@v4
+        with:
+          repository: ueda1984/ED2
+          ref: 2e2fad6d45b8d8dc6be72981d9f7abb526192112
+          path: reference-hotpath
+          persist-credentials: false
+      - name: Build isolated O2 and Ofast cache hot-path references
+        shell: bash
+        run: |
+          set -euo pipefail
+          for policy in o2 ofast; do
+            flag=-O2
+            if [ "$policy" = ofast ]; then flag=-Ofast; fi
+            build_dir="$RUNNER_TEMP/cache-hotpath-reference-$policy"
+            mkdir -p "$build_dir"
+            (
+              cd "$build_dir"
+              gfortran-${{ matrix.gnu }} "$flag" -fopenmp -J . -I . -c \
+                "$GITHUB_WORKSPACE/reference-hotpath/source/ed2_kinds.f90" \
+                "$GITHUB_WORKSPACE/reference-hotpath/source/input_param.f90" \
+                "$GITHUB_WORKSPACE/reference-hotpath/source/lex_symmetry.f90" \
+                "$GITHUB_WORKSPACE/reference-hotpath/source/state_lists.f90" \
+                "$GITHUB_WORKSPACE/reference-hotpath/source/ham2vec.f90"
+              gfortran-${{ matrix.gnu }} "$flag" -fopenmp -I . \
+                -o "$RUNNER_TEMP/cpc-hotpath-reference-$policy" \
+                "$GITHUB_WORKSPACE/tests/cpc_csr_matvec_driver.f90" \
+                ed2_kinds.o input_param.o lex_symmetry.o state_lists.o ham2vec.o \
+                -llapack -lopenblas
+            )
+          done
+      - name: Exact O2 hot-path cross-build and dense-H edge cases
+        run: |
+          python3 -B tests/cpc_cache_hotpath_regression.py \
+            --driver "$RUNNER_TEMP/cpc-direct-csr-driver" \
+            --reference-driver "$RUNNER_TEMP/cpc-hotpath-reference-o2" \
+            --output "$RUNNER_TEMP/cache-hotpath-o2" \
+            --threads 1,4 --timeout 180
+          test -s "$RUNNER_TEMP/cache-hotpath-o2/summary.json"
       - name: Checkout exact parent main before Hamiltonian row refactor
         uses: actions/checkout@v4
         with:
@@ -128,6 +169,14 @@ jobs:
             --output "$RUNNER_TEMP/direct-crossbuild-ofast" \
             --sizes 4,6,8,10 --threads 1,4 --timeout 180
           test -s "$RUNNER_TEMP/direct-crossbuild-ofast/summary.json"
+      - name: Exact Ofast hot-path cross-build with established layout tolerance
+        run: |
+          python3 -B tests/cpc_cache_hotpath_regression.py \
+            --driver "$RUNNER_TEMP/cpc-direct-csr-ofast-driver" \
+            --reference-driver "$RUNNER_TEMP/cpc-hotpath-reference-ofast" \
+            --output "$RUNNER_TEMP/cache-hotpath-ofast" \
+            --threads 1,4 --allow-fp-reassociation --timeout 180
+          test -s "$RUNNER_TEMP/cache-hotpath-ofast/summary.json"
       - name: Preserve native results and worst-case cache payload accounting
         if: always()
         uses: actions/upload-artifact@v4
@@ -140,6 +189,10 @@ jobs:
             ${{ runner.temp }}/csr-direct-ofast/summary.json
             ${{ runner.temp }}/csr-direct-o2/*/stdout.log
             ${{ runner.temp }}/csr-direct-ofast/*/stdout.log
+            ${{ runner.temp }}/cache-hotpath-o2/summary.json
+            ${{ runner.temp }}/cache-hotpath-o2/*/stdout.log
+            ${{ runner.temp }}/cache-hotpath-ofast/summary.json
+            ${{ runner.temp }}/cache-hotpath-ofast/*/stdout.log
             ${{ runner.temp }}/csr-compare-smoke.tar.gz
             tests/*.long.log
             tests/test-suite.log

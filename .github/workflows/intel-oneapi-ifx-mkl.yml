@@ -203,6 +203,17 @@ jobs:
             --sizes 4,6,8 --threads 1,4 \
             --models real_xyz,complex_dm,u1_xxz,full_tensor --timeout 180
 
+      - name: Cached Hamiltonian hot-path and empty-occupation edge cases
+        shell: bash
+        run: |
+          set -eo pipefail
+          source /opt/intel/oneapi/setvars.sh > /dev/null 2>&1
+          python3 -B tests/cpc_cache_hotpath_regression.py \
+            --driver "$RUNNER_TEMP/ifx-csr-driver" \
+            --output "$RUNNER_TEMP/ifx-cache-hotpath-proof" \
+            --threads 1,4 --timeout 180
+          test -s "$RUNNER_TEMP/ifx-cache-hotpath-proof/summary.json"
+
       - name: Source distribution compatibility with ifx/oneMKL
         shell: bash
         run: |
@@ -247,6 +258,8 @@ jobs:
             ${{ runner.temp }}/ifx-partial-cache-proof/**
             ${{ runner.temp }}/ifx-direct-csr-proof/summary.json
             ${{ runner.temp }}/ifx-direct-csr-proof/*/stdout.log
+            ${{ runner.temp }}/ifx-cache-hotpath-proof/summary.json
+            ${{ runner.temp }}/ifx-cache-hotpath-proof/*/stdout.log
             config.log
             tests/test-suite.log
             tests/*.long.log

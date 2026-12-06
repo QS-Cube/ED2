@@ -912,7 +912,7 @@ contains
     integer(index_int) :: id,wk_dim1
     integer :: n0, n1, n2, i1, i2, dN
     complex(8) :: c
-    
+
     ! Scratch state transitions are needed only for uncached rows.
     ! Fully cached H*x must not allocate these arrays per application.
     if(wk_dim<lv)allocate(ni(NODmax),st_list(NODmax))
@@ -944,7 +944,9 @@ contains
         end do
       end do
     end if
-    !
+    ! Fully cached actions have no on-the-fly work. Avoid waking another
+    ! OpenMP team for an empty loop on every H*x application.
+    if(wk_dim==lv)return
 
     !$omp parallel do private(n0,n1,n2,i1,i2,s,ni,id,ell,i,j,st_list,c)
     do i = wk_dim+1, lv
