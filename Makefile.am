@@ -28,6 +28,7 @@ EXTRA_DIST = \
   docs/development/coefficient-certified-cache-cap-main.md \
   docs/development/csr-release-padded-main.md \
   docs/development/direct-complex-csr-two-pass.md \
+  docs/development/direct-complex-csr-spool.md \
   docs/development/generic-complex-csr-main.md \
   docs/development/lazy-matvec-scratch-main.md \
   docs/development/typed-blas-lapack-main.md \

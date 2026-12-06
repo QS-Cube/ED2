@@ -1,5 +1,9 @@
 # Experimental direct two-pass complex CSR Hamiltonian construction
 
+This page documents the default `two_pass` direct method. The separately
+selected [`spool` method](direct-complex-csr-spool.md) generates rows once
+and trades that second generation pass for sequential scratch-file I/O.
+
 > **Upstream integration (19 November 2026):** The general ED2
 > functionality documented here is included in `QS-Cube/ED2:main` through
 > [PR #1](https://github.com/QS-Cube/ED2/pull/1). Branch names, PR numbers,

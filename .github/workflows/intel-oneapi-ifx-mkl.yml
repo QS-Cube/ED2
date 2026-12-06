@@ -192,6 +192,17 @@ jobs:
             --output "$RUNNER_TEMP/ifx-partial-cache-proof" \
             --sizes 4,6,8 --threads 1,4 --timeout 180
 
+      - name: Direct CSR batch sizing and single-generation scratch storage
+        shell: bash
+        run: |
+          set -eo pipefail
+          source /opt/intel/oneapi/setvars.sh > /dev/null 2>&1
+          python3 -B tests/cpc_csr_direct_build_regression.py \
+            --driver "$RUNNER_TEMP/ifx-csr-driver" \
+            --output "$RUNNER_TEMP/ifx-direct-csr-proof" \
+            --sizes 4,6,8 --threads 1,4 \
+            --models real_xyz,complex_dm,u1_xxz,full_tensor --timeout 180
+
       - name: Source distribution compatibility with ifx/oneMKL
         shell: bash
         run: |
@@ -234,6 +245,8 @@ jobs:
             ${{ runner.temp }}/ifx-lanczos-shift/**
             ${{ runner.temp }}/ifx-csr-proof/**
             ${{ runner.temp }}/ifx-partial-cache-proof/**
+            ${{ runner.temp }}/ifx-direct-csr-proof/summary.json
+            ${{ runner.temp }}/ifx-direct-csr-proof/*/stdout.log
             config.log
             tests/test-suite.log
             tests/*.long.log

@@ -19,6 +19,9 @@ EXTRA_DIST = test_ex1.sh test_common.sh \
              integer_kinds/rank_driver.f90 integer_kinds/validate_rank64.py \
              integer_kinds/cache_capacity_driver.f90 integer_kinds/validate_cache_bounds.py \
              large_capacity/preflight.py \
+             large_capacity/csr_compare_driver.f90 large_capacity/run_csr_compare.py \
+             large_capacity/submit_csr_compare.sh large_capacity/csr_compare.pbs \
+             large_capacity/pbs_csr_compare.py large_capacity/README-csr-compare.md \
              verify_ex9.py check_release_metadata.py \
              release_archive_preflight.py test_release_guards.py \
              audit_input_validation.py audit_lanczos_shift_regression.py \
