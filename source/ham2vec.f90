@@ -180,11 +180,13 @@ contains
     integer :: n0, n1, n2, i1, i2, dN
     integer :: i, j, ell(6), jd, max_jd,nominal_width,width_status
     integer :: direct_status,prereq_status,alloc_status
-    integer :: pass,first,last,batch_rows,ib,batch_max,nnz,rowptr_length
-    integer, parameter :: direct_batch_rows=64
+    integer :: pass,first,last,batch_max,rowptr_length
+    integer :: direct_batch_rows, batch_status, batch_ios, stage_rows
+    integer, parameter :: default_direct_batch_rows=64
     integer(offset_int) :: nominal_records,nominal_bytes,bounded_bytes
-    integer(offset_int) :: entries,pos,extra_bytes,stage_bytes,max_stage_bytes,batch_first,peak_bytes
+    integer(offset_int) :: entries,pos,extra_bytes,max_stage_bytes,batch_first,peak_bytes
     character(len=16) :: width_setting,direct_setting,prereq_setting
+    character(len=32) :: batch_setting
     integer, allocatable :: ni(:), st_list(:)
     complex(8) :: c
     !
@@ -272,7 +274,24 @@ contains
       allocate(csr_rowptr(rowptr_length),stat=alloc_status)
       if(alloc_status/=0)error stop 'ED2_CSR_DIRECT_BUILD rowptr allocation failed'
       csr_rowptr(1)=1_offset_int
-      max_stage_bytes=0_offset_int
+      direct_batch_rows=default_direct_batch_rows
+      call get_environment_variable('ED2_CSR_DIRECT_BATCH_ROWS',batch_setting,status=batch_status)
+      if(batch_status==0)then
+        batch_setting=adjustl(batch_setting)
+        if(len_trim(batch_setting)==0.or.verify(trim(batch_setting),'0123456789')/=0) &
+          error stop 'ED2_CSR_DIRECT_BATCH_ROWS must be an integer in 1..65536'
+        read(batch_setting,*,iostat=batch_ios)direct_batch_rows
+        if(batch_ios/=0)error stop 'ED2_CSR_DIRECT_BATCH_ROWS invalid integer'
+        if(direct_batch_rows<1.or.direct_batch_rows>65536) &
+          error stop 'ED2_CSR_DIRECT_BATCH_ROWS must be in 1..65536'
+      else if(batch_status/=1)then
+        error stop 'ED2_CSR_DIRECT_BATCH_ROWS invalid or too long'
+      end if
+      stage_rows=min(lv,direct_batch_rows)
+      max_stage_bytes=padded_payload_bytes(int(wk_dim1,offset_int),int(stage_rows,offset_int))
+      allocate(wk_loc(wk_dim1,stage_rows),wk_ele(wk_dim1,stage_rows),stat=alloc_status)
+      if(alloc_status/=0)error stop 'ED2_CSR_DIRECT_BUILD batch allocation failed'
+      write(*,'(a,i0)')'ED2_CSR_DIRECT_BATCH_ROWS ',stage_rows
       ! Pass 1 counts occupied records with no global padded matrix.
       ! Pass 2 allocates EXACT CSR capacity and generates the same rows.
       do pass=1,2
@@ -282,39 +301,16 @@ contains
         do batch_first=1_offset_int,int(lv,offset_int),int(direct_batch_rows,offset_int)
           first=int(batch_first,index_int)
           last=int(min(int(lv,offset_int),batch_first+int(direct_batch_rows-1,offset_int)),index_int)
-          batch_rows=last-first+1
-          stage_bytes=padded_payload_bytes(int(wk_dim1,offset_int),int(batch_rows,offset_int))
-          max_stage_bytes=max(max_stage_bytes,stage_bytes)
-          allocate(wk_loc(wk_dim1,batch_rows),wk_ele(wk_dim1,batch_rows),stat=alloc_status)
-          if(alloc_status/=0)error stop 'ED2_CSR_DIRECT_BUILD batch allocation failed'
-          call fill_cache_batch(first,last,batch_max)
+          call fill_cache_batch(first,last,batch_max,pass)
           max_jd=max(max_jd,batch_max)
-          do i=first,last
-            ib=i-first+1
-            nnz=0
-            do j=1,wk_dim1
-              if(wk_loc(j,ib)==0)exit
-              if(wk_loc(j,ib)<1.or.wk_loc(j,ib)>lv) &
-                error stop 'ED2_CSR_DIRECT_BUILD invalid target index'
-              nnz=nnz+1
-            end do
-            if(pass==1)then
-              csr_rowptr(i+1)=checked_offset_add(csr_rowptr(i),int(nnz,offset_int), &
+          ! The worker stores row counts in pass 1. Convert them to the
+          ! ordered, checked prefix sum only after the parallel region.
+          if(pass==1)then
+            do i=first,last
+              csr_rowptr(i+1)=checked_offset_add(csr_rowptr(i),csr_rowptr(i+1), &
                 'ED2_CSR_DIRECT_BUILD terminal row offset')
-            else
-              if(int(nnz,offset_int)/=csr_rowptr(i+1)-csr_rowptr(i)) &
-                error stop 'ED2_CSR_DIRECT_BUILD two-pass row count mismatch'
-              pos=csr_rowptr(i)
-              do j=1,nnz
-                csr_target(pos)=wk_loc(j,ib)
-                csr_coeff(pos)=wk_ele(j,ib)
-                pos=pos+1_offset_int
-              end do
-              if(pos/=csr_rowptr(i+1)) &
-                error stop 'ED2_CSR_DIRECT_BUILD row copy mismatch'
-            end if
-          end do
-          deallocate(wk_loc,wk_ele)
+            end do
+          end if
         end do
         if(pass==1)then
           entries=csr_rowptr(rowptr_length)-1_offset_int
@@ -324,6 +320,7 @@ contains
           if(alloc_status/=0)error stop 'ED2_CSR_DIRECT_BUILD CSR allocation failed'
         end if
       end do
+      deallocate(wk_loc,wk_ele)
       write(*,'(a,i0,a,i0)') &
         'Hamiltonian action: csr-complex cache entries=',size(csr_coeff,kind=offset_int), &
         ', extra_bytes=',extra_bytes
@@ -335,7 +332,7 @@ contains
       bounded_bytes=padded_payload_bytes(int(wk_dim1,offset_int),int(wk_dim,offset_int))
       allocate(wk_loc(wk_dim1,wk_dim))
       allocate(wk_ele(wk_dim1,wk_dim))
-      call fill_cache_batch(1,wk_dim,max_jd)
+      call fill_cache_batch(1,wk_dim,max_jd,0)
     end if
 
     write(*,*) "Current MNTE = ", wk_dim1 - 1
@@ -344,12 +341,12 @@ contains
     if(.not.csr_direct_build)call configure_csr_complex_cache(lv)
     return
   contains
-    subroutine fill_cache_batch(first,last,batch_max)
-      integer, intent(in) :: first,last
+    subroutine fill_cache_batch(first,last,batch_max,direct_pass)
+      integer, intent(in) :: first,last,direct_pass
       integer, intent(out) :: batch_max
       integer :: ib
       batch_max=1
-    !$omp parallel do private(n0,n1,n2,i1,i2,s,ni,id,ell,i,j,ib,st_list,c,jd) reduction(max:batch_max)
+    !$omp parallel do private(n0,n1,n2,i1,i2,s,ni,id,ell,i,j,ib,st_list,c,jd,pos) reduction(max:batch_max)
     do i = first, last
       ib = i - first + 1
       wk_loc(1,ib)  = i
@@ -544,6 +541,29 @@ contains
       end do
       !
       if(jd > batch_max) batch_max = jd
+      ! The row generator appends records consecutively, including the
+      ! diagonal. Validate and pack in the SAME parallel region, not a
+      ! serial scan or another fork/join. Row order and accumulation order
+      ! within each row are unchanged. Pass 2 writes disjoint CSR ranges.
+      if(direct_pass/=0)then
+        do j=1,jd-1
+          if(wk_loc(j,ib)<1.or.wk_loc(j,ib)>lv) &
+            error stop 'ED2_CSR_DIRECT_BUILD invalid target index'
+        end do
+        if(direct_pass==1)then
+          csr_rowptr(i+1)=int(jd-1,offset_int)
+        else
+          if(int(jd-1,offset_int)/=csr_rowptr(i+1)-csr_rowptr(i)) &
+            error stop 'ED2_CSR_DIRECT_BUILD two-pass row count mismatch'
+          pos=csr_rowptr(i)
+          do j=1,jd-1
+            csr_target(pos)=wk_loc(j,ib)
+            csr_coeff(pos)=wk_ele(j,ib)
+            pos=pos+1_offset_int
+          end do
+          if(pos/=csr_rowptr(i+1))error stop 'ED2_CSR_DIRECT_BUILD row copy mismatch'
+        end if
+      end if
     end do
 
     end subroutine fill_cache_batch

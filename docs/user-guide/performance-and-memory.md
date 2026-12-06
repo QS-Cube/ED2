@@ -140,15 +140,19 @@ tagged release or an existing executable includes them.
 | `ED2_CACHE_COEFF_BOUND=1` | Certifies a conservative row-capacity bound from nonzero field/exchange coefficients **before** allocation | Applies when `MNTE<0`; does **not** override explicit `MNTE`. No compression if all channels are present |
 | `ED2_CSR_COMPLEX_CACHE=1` | Keeps every occupied cached matrix record in ordered complex CSR form | Requires the full projected matrix cached. Original padded arrays remain allocated unless separately released |
 | `ED2_CSR_RELEASE_PADDED_CACHE=1` | Releases the original padded arrays **after** successful CSR construction | Requires complex CSR. Reduces long-lived cache payload; the old arrays cannot be read by external clients afterwards. Does **not** reduce the initial construction peak |
-| `ED2_CSR_DIRECT_BUILD=1` | Builds exact ordered complex CSR directly in **two physical row-generation passes**, using 64-row staging batches rather than a complete padded matrix | Requires both CSR and release flags, and a full cache. Uses less simultaneous cache-array payload but computes each row twice; may be slower during initialization |
+| `ED2_CSR_DIRECT_BUILD=1` | Builds exact ordered complex CSR directly in **two physical row-generation passes**, using bounded staging batches rather than a complete padded matrix | Requires both CSR and release flags, and a full cache. Uses less simultaneous cache-array payload but computes each row twice; may be slower during initialization |
+| `ED2_CSR_DIRECT_BATCH_ROWS` | Sets the maximum staging batch size, integer 1 through 65536 (default 64) | Applies only with direct build. Larger batches can improve setup scaling but increase temporary memory; actual rows are capped at the reduced dimension |
 
-All flags are omitted/zero by default. In the iterative cache path
+The four Boolean flags are omitted/zero by default. In the iterative cache path
 (`ALG=1` or `ALG=2`), invalid values or incompatible prerequisites are rejected.
 The dense solver (`ALG=3`) does not use or validate these cache options.
-An unrelated or misspelled environment-variable name is not checked. **`ED2_CSR_DIRECT_BATCH_ROWS` is not
-included in this main-branch interface**; batch-size tuning is a
-separate experimental PR and must not be documented as an available
-release feature.
+An unrelated or misspelled environment-variable name is not checked. The batch
+setting is read only when direct construction is active. The default is kept
+at 64 for memory compatibility with general inputs. With row capacity
+`W=MNTE+1` (or the automatically selected width) and reduced dimension `D`,
+the additional staging payload is `20*W*min(D,batch_rows)` bytes.
+For a memory-qualified run, try `ED2_CSR_DIRECT_BATCH_ROWS=4096`; do not
+assume that this value fits every model.
 
 For memory-constrained, fully cached generic models, an example is:
 

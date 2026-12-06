@@ -4,7 +4,7 @@
 Physical alternating mixed S=1/2,1 XYZ/DM/XXZ/full-tensor Hamiltonians,
 N=4/6/8/10, one- and multi-threaded, two nonreal complex H*x vectors.
 The single Fortran row generator is used with a full padded layout or
-64-row staging buffers. No PRESTO access or scientific Python required.
+configurable staging buffers. No PRESTO access or scientific Python required.
 """
 import argparse
 import hashlib
@@ -30,7 +30,7 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def run(driver,work,n,model,threads,mode,bounded,timeout):
+def run(driver,work,n,model,threads,mode,bounded,timeout,batch=None):
     deck(work,n,0.12 if model=="complex_dm" else 0.)
     model_inputs(work,n,model)
     csr,release,direct=MODES[mode]
@@ -38,7 +38,7 @@ def run(driver,work,n,model,threads,mode,bounded,timeout):
     for key in list(env):
         if key.startswith("ED2_CUBIC_") or key in (
                 "ED2_CSR_COMPLEX_CACHE","ED2_CSR_RELEASE_PADDED_CACHE",
-                "ED2_CSR_DIRECT_BUILD","ED2_CACHE_COEFF_BOUND",
+                "ED2_CSR_DIRECT_BUILD","ED2_CACHE_COEFF_BOUND","ED2_CSR_DIRECT_BATCH_ROWS",
                 "ED2_REAL_CACHED_MATVEC"):
             env.pop(key,None)
     env.update(ED2_CSR_COMPLEX_CACHE=csr,
@@ -47,6 +47,8 @@ def run(driver,work,n,model,threads,mode,bounded,timeout):
                ED2_CACHE_COEFF_BOUND=str(int(bounded)),
                OMP_NUM_THREADS=str(threads),OMP_DYNAMIC="FALSE",
                OPENBLAS_NUM_THREADS="1",MKL_NUM_THREADS="1")
+    if batch is not None:
+        env["ED2_CSR_DIRECT_BATCH_ROWS"]=str(batch)
     with (work/"input.dat").open("rb") as f:
         p=subprocess.run([str(driver)],cwd=work,stdin=f,
                          env=env,stdout=subprocess.PIPE,
@@ -75,13 +77,16 @@ def run(driver,work,n,model,threads,mode,bounded,timeout):
         assert passes==2 and entries>=dimension
         assert peak==csr_bytes+stage_bytes and stage_bytes>0
         width=int(re.search(r"Current MNTE =\s*(\d+)",log).group(1))+1
-        assert stage_bytes==20*width*min(64,dimension)
+        assert stage_bytes==20*width*min(64 if batch is None else batch,dimension)
+        assert "ED2_CSR_DIRECT_BATCH_ROWS {}".format(min(64 if batch is None else batch,dimension)) in log
         memory={"peak_cache_payload_upper_bytes":peak,
                 "max_staging_bytes":stage_bytes,
                 "csr_bytes":csr_bytes}
     else:
         memory={}
+    array_proof=work/"csr_arrays.bin"
     return {"hash":sha(proof),"proof":proof,
+            "array_hash":sha(array_proof) if array_proof.exists() else None,
             "input":tuple(sha(work/name) for name in (
                 "input.dat","spins.dat","caps.dat","bonds.dat","fields.dat")),
             **memory}
@@ -108,12 +113,24 @@ def compare(root,driver,n,model,t,timeout,fast_math):
         assert len({v["hash"] for v in data.values()})==1,(
             "Strict full native complex H*x bit difference",n,model,t)
     chosen=data["direct",True]
+    # Direct CSR must preserve the full ordered arrays, not just H*x.
+    assert chosen["array_hash"] is not None
+    assert all(data[mode,bound]["array_hash"]==chosen["array_hash"]
+               for mode in ("release","direct") for bound in (False,True))
+    batches=(1,7,1024,4096,65536) if n<=6 else (7,1024,4096)
+    for batch in batches:
+        alternative=run(driver,root/"s{}-{}-t{}-batch{}".format(n,model,t,batch),
+                        n,model,t,"direct",True,timeout,batch=batch)
+        assert alternative["input"]==chosen["input"]
+        assert alternative["array_hash"]==chosen["array_hash"],("ordered CSR changed",n,model,t,batch)
+        assert alternative["hash"]==chosen["hash"],("direct H*x changed",n,model,t,batch)
     print("CSR_DIRECT_PHYSICS_PASS sites={} model={} threads={}"
           .format(n,model,t),flush=True)
     return {"sites":n,"model":model,"threads":t,
             "direct_peak_cache_payload_upper":chosen["peak_cache_payload_upper_bytes"],
             "csr_bytes":chosen["csr_bytes"],
-            "maximum_staging_bytes":chosen["max_staging_bytes"]}
+            "maximum_staging_bytes":chosen["max_staging_bytes"],
+            "batch_checks":len(batches)}
 
 
 def reject(root,driver,name,overrides,expected,partial=False):
@@ -125,6 +142,7 @@ def reject(root,driver,name,overrides,expected,partial=False):
                ED2_CSR_DIRECT_BUILD="1",
                ED2_CACHE_COEFF_BOUND="1",
                OMP_NUM_THREADS="1",OPENBLAS_NUM_THREADS="1")
+    env.pop("ED2_CSR_DIRECT_BATCH_ROWS",None)
     env.update(overrides)
     with (work/"input.dat").open("rb") as f:
         p=subprocess.run([str(driver)],cwd=work,stdin=f,
@@ -175,12 +193,17 @@ def main():
     reject(root,driver,"partial-cache",{},
            "ED2_CSR_DIRECT_BUILD requires fully cached matrix",
            partial=True)
+    invalid_batches=("", "0", "-1", "1.5", "1,2", "65537", "999999999999", "1"*33)
+    for i,value in enumerate(invalid_batches):
+        reject(root,driver,"batch-{}".format(i),
+               {"ED2_CSR_DIRECT_BATCH_ROWS":value},"ED2_CSR_DIRECT_BATCH_ROWS")
     (root/"summary.json").write_text(json.dumps({
         "status":"PASS","cases":len(rows),"results":rows,
-        "fast_math":args.allow_fp_reassociation,"invalid":5,
+        "fast_math":args.allow_fp_reassociation,"invalid":5+len(invalid_batches),
+        "batch_checks":sum(row["batch_checks"] for row in rows),
         "memory_note":"cache-array payload upper bound, NOT physical peak RSS"
     },indent=2)+"\n")
-    print("CSR_DIRECT_REGRESSION_PASS cases={} invalid=5".format(len(rows)),
+    print("CSR_DIRECT_REGRESSION_PASS cases={} invalid={}".format(len(rows),5+len(invalid_batches)),
           flush=True)
 
 
