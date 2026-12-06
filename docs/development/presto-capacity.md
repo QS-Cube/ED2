@@ -197,7 +197,10 @@ The default estimates correspond to direct construction with
 explicit `MNTE`. The coefficient-only width is `6N+1` for this model:
 it counts two possible flip-flop terms for every one of the `3N` bonds,
 even though at most `6m` hops can be active in a fixed-population row.
-The staging bound is therefore `20*(6N+1)*min(64,D)` bytes. A safe explicit
+The default staging bound is therefore `20*(6N+1)*min(64,D)` bytes.
+The preflight tool reports the 64-row default; when direct mode explicitly
+sets `ED2_CSR_DIRECT_BATCH_ROWS=B`, replace `min(64,D)` with `min(B,D)`
+in the staging estimate and adjust the subtotal accordingly. A safe explicit
 `MNTE=6m` (or `6*min(m,N-m)`) reduces that staging width for this model;
 the CLI refuses a smaller value. That setting is model-specific and must
 not be reused for arbitrary spin magnitudes or interactions.

@@ -7,7 +7,7 @@ program cpc_csr_matvec_driver
   use state_lists, only: get_cum_ltd_rep_combination, &
     cum_ltd_rep_combination,allocate_lists_omp_SQ
   use ham2vec, only: make_wk_loc_and_ele,ham_to_vec_wave_vector, &
-    make_full_hamiltonian,wk_ele,wk_loc,csr_coeff,csr_release_padded
+    make_full_hamiltonian,wk_ele,wk_loc,csr_coeff,csr_release_padded,csr_rowptr,csr_target
   implicit none
   complex(real64), allocatable :: v(:),h_v(:),dense_h(:,:)
   real(real64) :: delta
@@ -33,6 +33,18 @@ program cpc_csr_matvec_driver
     if(allocated(wk_loc))error stop 'CSR test: padded location retained'
     write(*,'(a,i0)') 'CPC_CSR_NATIVE_IMAG_COUNT=',count(aimag(csr_coeff)/=0.0_real64)
     write(*,'(a)') 'CPC_CSR_PADDED_RELEASE_PASS'
+  end if
+
+  ! Retain the ordered CSR arrays for byte-level construction comparisons.
+  if(allocated(csr_rowptr))then
+    if(.not.allocated(csr_target).or..not.allocated(csr_coeff))error stop 'CSR test: incomplete CSR'
+    open(newunit=unit_no,file='csr_arrays.bin',status='replace', &
+         access='stream',form='unformatted',action='write',iostat=io_status)
+    if(io_status/=0)error stop 'CSR test: cannot open CSR array proof'
+    write(unit_no,iostat=io_status)csr_rowptr,csr_target,csr_coeff
+    if(io_status/=0)error stop 'CSR test: cannot write CSR array proof'
+    close(unit_no,iostat=io_status)
+    if(io_status/=0)error stop 'CSR test: cannot close CSR array proof'
   end if
 
   allocate(v(THS),h_v(THS))
