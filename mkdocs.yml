@@ -74,4 +74,5 @@ nav:
       - Optional padded-cache release: development/csr-release-padded-main.md
       - Direct two-pass CSR construction: development/direct-complex-csr-two-pass.md
       - Single-generation CSR with scratch storage: development/direct-complex-csr-spool.md
+      - Cached Hamiltonian work and exact arithmetic: development/cached-hamiltonian-hotpaths.md
       - Full-cache H-action scratch allocation: development/lazy-matvec-scratch-main.md
