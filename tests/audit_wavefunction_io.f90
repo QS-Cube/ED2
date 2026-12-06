@@ -2,6 +2,8 @@
 ! Compile with -fcheck=all to also exercise reading spaces smaller than 10.
 program audit_wavefunction_io
   use input_param, only: psi,ene,FILE_wf,wr_wf,re_wf,write_wf,read_wf
+  use input_param, only: NOS,NODmin,NODmax,local_NODmax,local_spin,list_s,list_r, &
+    shift_1,shift_2,shift_3,shift_4,shift_5,shift_6
   implicit none
   integer, parameter :: dim=4
   integer :: nvec,i,j
@@ -12,6 +14,18 @@ program audit_wavefunction_io
   logical :: exists
   call get_command_argument(1,arg)
   read(arg,*)nvec
+  ! Identity symmetry on two spin-1/2 sites spans four raw coordinates.
+  NOS=2
+  NODmin=0
+  NODmax=2
+  allocate(local_NODmax(NOS),local_spin(NOS),list_s(dim),list_r(dim))
+  allocate(shift_1(0:NOS),shift_2(0:NOS),shift_3(0:NOS),shift_4(0:NOS),shift_5(0:NOS),shift_6(0:NOS))
+  local_NODmax=1
+  local_spin=0.5d0
+  list_s=[1,2,3,4]
+  list_r=1.0d0
+  shift_1=[0,1,2]; shift_2=shift_1; shift_3=shift_1
+  shift_4=shift_1; shift_5=shift_1; shift_6=shift_1
   allocate(psi(dim,nvec),ene(nvec),expected(dim,nvec),energies(nvec))
   do j=1,nvec
     do i=1,dim

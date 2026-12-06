@@ -217,7 +217,7 @@ def main():
     count = raw_count = 0
     with tempfile.TemporaryDirectory(prefix='ed2-basis-audit-') as tmp:
         root = Path(tmp); exe = root/'basis_driver'
-        subprocess.run(shlex.split(args.fc)+['-O2','-fopenmp','-fcheck=all','-fbacktrace','-o',str(exe),str(src/'input_param.f90'),str(src/'state_lists.f90'),str(driver)],cwd=root,check=True)
+        subprocess.run(shlex.split(args.fc)+['-O2','-fopenmp','-fcheck=all','-fbacktrace','-o',str(exe),str(src/'input_param.f90'),str(src/'lex_symmetry.f90'),str(src/'state_lists.f90'),str(driver)],cwd=root,check=True)
         for c in fixtures():
             states, targets = oracle(c); raw_count += len(states)
             expected_empty = not any(t['ro']>1e-15 for t in targets)
@@ -225,7 +225,7 @@ def main():
             for label,threads,options in modes:
                 dest = root/c['name']/label; dest.mkdir(parents=True)
                 write_input(c,dest/'input.txt')
-                env = {k:v for k,v in os.environ.items() if not k.startswith(('ED2_BASIS_','ED2_SYMMETRY_'))}
+                env = {k:v for k,v in os.environ.items() if not k.startswith(('ED2_BASIS_','ED2_SYMMETRY_','ED2_REPRESENTATIVE'))}
                 env.update(options, OMP_NUM_THREADS=str(threads), OMP_THREAD_LIMIT=str(threads), OMP_DYNAMIC='FALSE')
                 cmd = [str(exe)] + (['--repeat-setup'] if label=='repeat' else [])
                 r = subprocess.run(cmd,cwd=dest,input=(dest/'input.txt').read_bytes(),stdout=subprocess.PIPE,stderr=subprocess.STDOUT,env=env,timeout=120)

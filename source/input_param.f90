@@ -21,6 +21,8 @@ module input_param
   integer :: cal_lm ! flag for expectation values of local magnetizations
   !
   integer :: re_wf, wr_wf
+  ! Written with checkpoints after the basis builder selects its convention.
+  character(len=16) :: representative_convention='colex-v1'
   !
   character(100) :: FILE_xyz_dm_gamma, FILE_hvec, FILE_p1, FILE_p12, FILE_NODmax, FILE_spin, FILE_wf
   character(100) :: FILE_S1="", FILE_S2="", FILE_S3="", FILE_S4="", FILE_S5="", FILE_S6=""
@@ -249,6 +251,116 @@ contains
     return
   end subroutine set_identity_ope
 
+  subroutine write_basis_provenance(dim)
+    integer, intent(in) :: dim
+    character(len=256) :: filename
+    integer :: unit_number,ios
+    filename=trim(adjustl(FILE_wf))//'basis.bin'
+    open(newunit=unit_number,file=trim(filename),status='replace',form='unformatted',action='write',iostat=ios)
+    if(ios/=0)error stop 'Cannot create wavefunction basis metadata'
+    call write_basis_records(unit_number,dim)
+    close(unit_number,iostat=ios)
+    if(ios/=0)error stop 'Cannot close wavefunction basis metadata'
+  end subroutine write_basis_provenance
+
+  subroutine write_basis_records(unit_number,dim)
+    integer, intent(in) :: unit_number,dim
+    character(len=32), parameter :: tag='ED2_WAVEFUNCTION_BASIS_V1'
+    integer :: ios
+    ! This 52-byte LP64 record differs in size from every legacy complex(8)
+    ! vector record (a multiple of 16 bytes), including dimensions one to three.
+    write(unit_number,iostat=ios)tag,representative_convention,1
+    if(ios/=0)error stop 'Cannot write wavefunction basis metadata header'
+    write(unit_number,iostat=ios)NOS,NODmin,NODmax,dim
+    if(ios/=0)error stop 'Cannot write wavefunction basis metadata dimensions'
+    write(unit_number,iostat=ios)L1,L2,L3,L4,L5,L6,M1,M2,M3,M4,M5,M6
+    if(ios/=0)error stop 'Cannot write wavefunction basis metadata sector'
+    write(unit_number,iostat=ios)local_NODmax,local_spin
+    if(ios/=0)error stop 'Cannot write wavefunction basis metadata spins'
+    write(unit_number,iostat=ios)shift_1,shift_2,shift_3,shift_4,shift_5,shift_6
+    if(ios/=0)error stop 'Cannot write wavefunction basis metadata generators'
+    write(unit_number,iostat=ios)list_s,list_r
+    if(ios/=0)error stop 'Cannot write wavefunction basis metadata representatives'
+  end subroutine write_basis_records
+
+  subroutine verify_basis_provenance(dim)
+    integer, intent(in) :: dim
+    character(len=256) :: filename
+    integer :: unit_number,ios
+    logical :: exists
+    filename=trim(adjustl(FILE_wf))//'basis.bin'
+    inquire(file=trim(filename),exist=exists)
+    if(.not.exists)then
+      if(trim(representative_convention)=='colex-v1')then
+        write(*,'(a)')'ED2_WAVEFUNCTION_BASIS legacy colex-v1 checkpoint'
+        return
+      end if
+      error stop 'A lex wavefunction restart requires matching basis.bin metadata'
+    end if
+    open(newunit=unit_number,file=trim(filename),status='old',form='unformatted',action='read',iostat=ios)
+    if(ios/=0)error stop 'Cannot read wavefunction basis metadata'
+    call verify_basis_records(unit_number,dim)
+    close(unit_number)
+  end subroutine verify_basis_provenance
+
+  subroutine verify_basis_records(unit_number,dim)
+    integer, intent(in) :: unit_number,dim
+    character(len=32) :: tag
+    character(len=16) :: convention
+    integer :: ios,dims(4),sector(12),format_version
+    integer, allocatable :: saved_caps(:),saved_maps(:,:),saved_ranks(:)
+    real(8), allocatable :: saved_spin(:),saved_norms(:)
+    read(unit_number,iostat=ios)tag,convention,format_version
+    if(ios/=0)error stop 'Invalid wavefunction basis metadata header'
+    if(format_version/=1)error stop 'Unknown wavefunction basis metadata record version'
+    if(tag/='ED2_WAVEFUNCTION_BASIS_V1')error stop 'Unknown wavefunction basis metadata version'
+    if(convention/=representative_convention)error stop 'Wavefunction representative convention does not match'
+    read(unit_number,iostat=ios)dims
+    if(ios/=0)error stop 'Invalid wavefunction basis metadata dimensions'
+    if(any(dims/=[NOS,NODmin,NODmax,dim]))error stop 'Wavefunction basis dimensions do not match'
+    read(unit_number,iostat=ios)sector
+    if(ios/=0)error stop 'Invalid wavefunction basis metadata sector'
+    if(any(sector/=[L1,L2,L3,L4,L5,L6,M1,M2,M3,M4,M5,M6])) &
+      error stop 'Wavefunction symmetry sector does not match'
+    allocate(saved_caps(NOS),saved_spin(NOS),saved_maps(0:NOS,6),saved_ranks(dim),saved_norms(dim))
+    read(unit_number,iostat=ios)saved_caps,saved_spin
+    if(ios/=0)error stop 'Invalid wavefunction basis metadata spins'
+    if(any(saved_caps/=local_NODmax).or.any(saved_spin/=local_spin)) &
+      error stop 'Wavefunction local spin basis does not match'
+    read(unit_number,iostat=ios)saved_maps
+    if(ios/=0)error stop 'Invalid wavefunction basis metadata generators'
+    if(any(saved_maps(:,1)/=shift_1).or.any(saved_maps(:,2)/=shift_2).or. &
+      any(saved_maps(:,3)/=shift_3).or.any(saved_maps(:,4)/=shift_4).or. &
+      any(saved_maps(:,5)/=shift_5).or.any(saved_maps(:,6)/=shift_6)) &
+      error stop 'Wavefunction symmetry generators do not match'
+    read(unit_number,iostat=ios)saved_ranks,saved_norms
+    if(ios/=0)error stop 'Invalid wavefunction basis metadata representatives'
+    if(any(saved_ranks/=list_s))error stop 'Wavefunction representative coordinates do not match'
+    if(.not.all(real8_is_finite(saved_norms)))error stop 'Wavefunction basis normalization is nonfinite'
+    if(any(abs(saved_norms-list_r)>32.0d0*epsilon(1.0d0)*max(1.0d0,abs(list_r)))) &
+      error stop 'Wavefunction basis normalization does not match'
+    write(*,'(a,a)')'ED2_WAVEFUNCTION_BASIS verified ',trim(representative_convention)
+  end subroutine verify_basis_records
+
+  subroutine verify_wavefunction_provenance(unit_number,dim,legacy)
+    integer, intent(in) :: unit_number,dim
+    logical, intent(out) :: legacy
+    character(len=32) :: tag
+    integer :: ios
+    tag=''
+    read(unit_number,iostat=ios)tag
+    rewind(unit_number)
+    if(ios==0.and.tag=='ED2_WAVEFUNCTION_BASIS_V1')then
+      call verify_basis_records(unit_number,dim)
+      legacy=.false.
+    else
+      if(trim(representative_convention)/='colex-v1') &
+        error stop 'A lex wavefunction requires basis metadata embedded in its own vector file'
+      legacy=.true.
+      write(*,'(a)')'ED2_WAVEFUNCTION_BASIS reading an untagged colex-v1 vector'
+    end if
+  end subroutine verify_wavefunction_provenance
+
   subroutine write_wf(dim,i_vec_min,i_vec_max, NOE, ene) 
     integer,intent(in)::dim
     integer,intent(in)::i_vec_min,i_vec_max
@@ -264,10 +376,12 @@ contains
       write(*,*) " Write wave functions (",i_vec,"-th state) "
       print *, file_name
       open(10, file=trim(adjustl(file_name)), status='replace', action='write', form='unformatted')
+      call write_basis_records(10,dim)
       write(10) psi(1:dim,i_vec)
       close(10)
     end do
 
+    call write_basis_provenance(dim)
     write(file_name1,'(A300,A10)')trim(adjustl(FILE_wf)),'energy.dat'
     open(10, file=trim(adjustl(file_name1)), form='formatted')
     do i=1, NOE
@@ -285,8 +399,10 @@ contains
     integer,intent(in)::NOE
     character(200)::file_name
     character(500)::file_name1
-    integer::i_vec, i
+    integer::i_vec, i,ios
     real(8)::dummy
+    logical :: legacy
+    character(len=1) :: extra_byte
     if(re_wf /= 1) return
 
     allocate(psi(1:dim,i_vec_min:i_vec_max))
@@ -294,7 +410,16 @@ contains
       write(file_name,'(A,A,I0,A)')trim(adjustl(FILE_wf)),'wf',i_vec,'.bin'
       write(*,*) " read wave functions (",i_vec,"-th state) "
       open(10, file=trim(adjustl(file_name)), status='old', action='read', form='unformatted')
-      read(10) psi(1:dim,i_vec)
+      call verify_wavefunction_provenance(10,dim,legacy)
+      read(10,iostat=ios) psi(1:dim,i_vec)
+      if(ios/=0)error stop 'Cannot read a complete wavefunction coefficient record'
+      if(legacy)then
+        ! A damaged new header must not be mistaken for a short legacy vector.
+        ! Require the first legacy record to have exactly dim complex values.
+        backspace(10)
+        read(10,iostat=ios)psi(1:dim,i_vec),extra_byte
+        if(ios==0)error stop 'Untagged wavefunction record contains unexpected trailing bytes'
+      end if
       close(10)
       if(.not.all(real8_is_finite(real(psi(:,i_vec),8))).or. &
         .not.all(real8_is_finite(aimag(psi(:,i_vec))))) &
