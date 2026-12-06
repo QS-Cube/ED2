@@ -23,6 +23,7 @@ EXTRA_DIST = \
   CITATION.cff \
   mkdocs.yml \
   .readthedocs.yaml \
+  docs/development/certified-lex-basis.md \
   docs/development/coefficient-certified-cache-cap-main.md \
   docs/development/csr-release-padded-main.md \
   docs/development/direct-complex-csr-two-pass.md \
