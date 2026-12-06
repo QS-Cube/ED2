@@ -277,6 +277,7 @@ def check_basis(path,c,states,oracle,order='lex'):
 def compile_driver(source,out,fc,driver,group_only=False):
     out.mkdir(parents=True,exist_ok=True);modulefiles=['lex_symmetry.f90'] if group_only else [
         'input_param.f90','lex_symmetry.f90','state_lists.f90','ham2vec.f90']
+    if not group_only and (source/'ed2_kinds.f90').exists():modulefiles.insert(0,'ed2_kinds.f90')
     if not (source/'lex_symmetry.f90').exists():modulefiles.remove('lex_symmetry.f90')
     exe=out/'driver'
     command=shlex.split(fc)+['-O2','-fopenmp','-fcheck=all','-fbacktrace','-finit-integer=-991']
@@ -565,7 +566,7 @@ def main():
     ap.add_argument('--group-only',action='store_true')
     args=ap.parse_args();out=args.output.resolve();out.mkdir(parents=True,exist_ok=True);start=time.time()
     here=Path(__file__).resolve().parent;source=args.source.resolve();snap=out/'source_snapshot';snap.mkdir(exist_ok=True)
-    wanted=['input_param.f90','lex_symmetry.f90','state_lists.f90','ham2vec.f90']
+    wanted=['ed2_kinds.f90','input_param.f90','lex_symmetry.f90','state_lists.f90','ham2vec.f90']
     for file in wanted:
         if (source/file).exists():shutil.copyfile(str(source/file),str(snap/file))
     group_exe=compile_driver(snap,out/'build_group',args.fc,here/'lex_driver.f90',True)

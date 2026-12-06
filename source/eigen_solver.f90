@@ -1,12 +1,13 @@
 module eigen_solver
+  use ed2_kinds, only: basis_int, index_int, blas_int, checked_index
   use input_param, only: real8_is_finite
   use blas_lapack_interfaces, only: zheevr, dstevx, dlamch, dznrm2, zdotc, &
     zgemm, zcopy, zaxpy, zscal, zdscal, check_lapack_info, &
     zheevr_workspace_lengths
   use ham2vec
   implicit none
-  integer :: NOE,NOK, NOM, maxitr, ite_lancz, i_vec_min, i_vec_max
-  integer :: dim
+  integer(index_int) :: NOE,NOK, NOM, maxitr, ite_lancz, i_vec_min, i_vec_max
+  integer(index_int) :: dim
   real(8) :: lnc_ene_conv
   namelist /input_TRLan/ NOE, NOK, NOM, maxitr, lnc_ene_conv, i_vec_min, i_vec_max
 contains
@@ -14,8 +15,8 @@ contains
     use input_param, only : OUTDIR
     real(8), allocatable, intent(out) :: ene(:)
     complex(8),allocatable, intent(out) :: psi(:,:)
-    integer, intent(in) :: THS 
-    integer :: i
+    integer(index_int), intent(in) :: THS
+    integer(index_int) :: i
     call read_input_TRLan
     dim = THS
     if(dim<NOE.or.dim<NOK.or.dim<NOM) &
@@ -50,7 +51,8 @@ contains
     write(*,input_TRLan)
     if(NOE<1.or.NOK<NOE.or.maxitr<1.or.lnc_ene_conv<=0.0d0) &
       error stop 'Invalid TRLan eigenvalue count, retained count, iterations, or tolerance'
-    if(NOM<2*NOK)NOM=2*NOK
+    NOM=max(NOM,checked_index(2_basis_int*int(NOK,basis_int),'TRLan retained-vector count'))
+    if(NOM>huge(NOM)/24)error stop 'TRLan dimension exceeds LP64 workspace limits'
     if(i_vec_min<1.or.i_vec_max<i_vec_min.or.i_vec_max>NOE) &
       error stop 'TRLan vector range must satisfy 1 <= i_vec_min <= i_vec_max <= NOE'
   end subroutine read_input_TRLan
@@ -58,9 +60,11 @@ contains
   subroutine Full_diag_routines(ene,psi,THS) 
     real(8),allocatable,intent(out)::ene(:)
     complex(8),allocatable,intent(out)::psi(:,:)
-    integer,intent(in)::THS
-    integer :: i
+    integer(index_int),intent(in)::THS
+    integer(index_int) :: i
     dim=THS
+    if(dim<1.or.dim>huge(dim)/24) &
+      error stop 'Full diagonalization dimension exceeds LP64 workspace limits'
     allocate(ene(dim),psi(dim,dim))
     !$omp parallel do
     do i = 1, dim
@@ -82,13 +86,13 @@ contains
     complex(8), intent(inout) :: psi(1:dim,1:NOM+1)
     real(8), allocatable :: alpha(:), beta(:), coef(:,:), conv(:)
     complex(8),allocatable:: T(:,:), Qk(:,:), overlap(:),calpha(:),cbeta(:),ccoef(:,:)
-    integer, allocatable :: isuppz(:), iwork_lanc(:), ifail_lanc(:)
+    integer(blas_int), allocatable :: isuppz(:), iwork_lanc(:), ifail_lanc(:)
     complex(8), allocatable :: work_lanc(:)
     real(8),allocatable::rwork_lanc(:)
-    integer :: count_ne, info, lwork, lrwork,liwork, tritr, flag
-    integer :: i, j, ell
+    integer(blas_int) :: count_ne, info, lwork, lrwork,liwork
+    integer(index_int) :: i, j, ell, tritr, flag
     real(8) :: abstol, max_conv,tmp(2), hnorm
-    integer t1,t2,t3,t4,t_rate,t_max
+    integer(index_int) t1,t2,t3,t4,t_rate,t_max
     complex(8) :: prdct 
     flag = 0
     allocate(conv(NOK), alpha(NOM), beta(0:NOM), coef(NOM,NOM), isuppz(2*NOM), &
@@ -157,7 +161,10 @@ contains
       !ccoef = conjg(ccoef)
       call zgemm('N', 'N', dim, NOK, NOM, (1.0d0,0.0d0), &
         psi, dim, ccoef, NOM, (0.0d0,0.0d0), Qk, dim)
-      call zcopy(dim*NOK,Qk,1,psi,1)
+      ! The flattened matrix size can exceed LP64 even when each vector fits.
+      do j=1,NOK
+        call zcopy(dim,Qk(1,j),1_blas_int,psi(1,j),1_blas_int)
+      end do
       conv(1:NOK) = abs(calpha(1:NOK)-ene(1:NOK)) / &
         max(abs(calpha(1:NOK)),abs(ene(1:NOK)),tiny(1.0d0))
       max_conv = maxval(conv)
@@ -228,7 +235,7 @@ contains
       !write(*,*) "time for 1 iteration", (t4-t3)/dble(t_rate), "sec"
 
     end do
-    ite_lancz = tritr*NOM
+    ite_lancz = checked_index(int(tritr,basis_int)*int(NOM,basis_int),'TRLan iteration count')
 
     !check accuracy: calcu <Phi|H|Phi> 2020/7/30-add
     print *, "Check accuracy <Phi|H|Phi>"
@@ -286,27 +293,29 @@ contains
   subroutine fulldia_routines_with_momentum(n,a,w,jobz) 
     use input_param, only : write_index_ene
     implicit none
-    integer, intent(in) :: n
+    integer(index_int), intent(in) :: n
     real(8),intent(inout) :: w(n)
     complex(8),intent(inout) :: a(n,n)
     character(1), intent(in) :: jobz
     complex(8), allocatable :: z(:,:)
     !
-    integer :: m, lda, il, iu, ldz, info
+    integer(blas_int) :: m, lda, il, iu, ldz, info
+    integer(index_int) :: column
     real(8) :: vl, vu
-    integer, allocatable :: isuppz(:)
+    integer(blas_int), allocatable :: isuppz(:)
     real(8) :: abstol
     complex(8), allocatable :: work(:)
-    integer :: lwork
+    integer(blas_int) :: lwork
     real(8), allocatable :: rwork(:)
-    integer :: lrwork
-    integer, allocatable :: iwork(:)
-    integer :: liwork
+    integer(blas_int) :: lrwork
+    integer(blas_int), allocatable :: iwork(:)
+    integer(blas_int) :: liwork
     !
     complex(8) :: ztmp(1)
     real(8) :: dtmp(1)
-    integer :: itmp(1)
+    integer(blas_int) :: itmp(1)
     !
+    if(n<1.or.n>huge(n)/24)error stop 'Full diagonalization dimension exceeds LP64 workspace limits'
     if(jobz=='N')then
       allocate(z(1,1))
       ldz= 1
@@ -344,7 +353,11 @@ contains
     if(info==0)then
       print *, "Eigenvalues by Full Diagonalization"
       call write_index_ene(w,n)
-      if(jobz=='V') call zcopy(n*n,z,1,a,1)
+      if(jobz=='V')then
+        do column=1,n
+          call zcopy(n,z(1,column),1_blas_int,a(1,column),1_blas_int)
+        end do
+      end if
     else 
       print *, "Failure in ZHEEVR. INFO =", info
       error stop 'Full diagonalization failed'

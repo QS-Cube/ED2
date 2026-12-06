@@ -217,7 +217,8 @@ def main():
     count = raw_count = 0
     with tempfile.TemporaryDirectory(prefix='ed2-basis-audit-') as tmp:
         root = Path(tmp); exe = root/'basis_driver'
-        subprocess.run(shlex.split(args.fc)+['-O2','-fopenmp','-fcheck=all','-fbacktrace','-o',str(exe),str(src/'input_param.f90'),str(src/'lex_symmetry.f90'),str(src/'state_lists.f90'),str(driver)],cwd=root,check=True)
+        kinds = [str(src/'ed2_kinds.f90')] if (src/'ed2_kinds.f90').exists() else []
+        subprocess.run(shlex.split(args.fc)+['-O2','-fopenmp','-fcheck=all','-fbacktrace','-o',str(exe)]+kinds+[str(src/'input_param.f90'),str(src/'lex_symmetry.f90'),str(src/'state_lists.f90'),str(driver)],cwd=root,check=True)
         for c in fixtures():
             states, targets = oracle(c); raw_count += len(states)
             expected_empty = not any(t['ro']>1e-15 for t in targets)

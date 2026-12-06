@@ -65,6 +65,14 @@ and is verified separately from GNU. Use conservative
 [installation guide](docs/getting-started/installation.md) for the exact
 commands. ILP64 libraries are incompatible with the declared LP64 interfaces.
 
+Raw basis counts and representative labels use explicit 64-bit integers.
+Site indices, reduced matrix indices, and BLAS/LAPACK arguments remain 32-bit;
+the raw state count can therefore exceed `2^31-1` without an ILP64 library.
+Do not add `-i8` or `-fdefault-integer-8`: global default-integer promotion is
+rejected with an early diagnostic. See the
+[integer kinds and large basis guide](docs/development/integer-kinds.md)
+for limits, checked conversions, and checkpoint compatibility.
+
 The audit used Debian 13/GNU Fortran 14.2 and system BLAS/LAPACK. The repository
 CI also exercises GNU Fortran 13 and 14 on Ubuntu 24.04; this is not a blanket
 claim of portability to all compilers and platforms.

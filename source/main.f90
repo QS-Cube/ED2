@@ -1,6 +1,6 @@
 program main
   !$ use omp_lib
-  use state_lists, only: get_cum_ltd_rep_combination,cum_ltd_rep_combination,allocate_lists_omp_SQ
+  use state_lists, only: get_cum_ltd_rep_combination,raw_basis_dimension,allocate_lists_omp_SQ
   use input_param, only: read_ip, NOS, NODmax, NODmin, local_NODmax, THS, ALG, re_wf, ene, psi, write_wf, &
     write_index_ene, read_wf, re_wf, wr_wf, cal_lm, cal_cf
   use eigen_solver, only: my_trlanczos_routines_complex, i_vec_min, i_vec_max, NOE, &
@@ -17,17 +17,9 @@ program main
   write(*,'(" ### Store cum_ltd_rep_combination numbers. ")')
   call get_cum_ltd_rep_combination(NOS,NODmax,NODmin,local_NODmax)
   !
-  write(*,'(" ### Set THS. ")')
-  if(NODmax>0)then
-    if(cum_ltd_rep_combination(NOS,NODmax)>huge(THS)) &
-      error stop 'Raw basis dimension exceeds default INTEGER index range'
-    THS = cum_ltd_rep_combination(NOS,NODmax)
-  else
-    THS = 1
-  end if
-  write(*,*) "  THS   = ", THS
-  !
-  if(THS < 0) stop "THS is bigger than the upper limit of 8-bite integer!"
+  write(*,'(" ### Set raw basis dimension (64-bit). ")')
+  ! THS is reserved for the reduced dimension used by the LP64 eigensolvers.
+  write(*,*) "  THS   = ", raw_basis_dimension()
   !
   write(*,'(" ### Allocate and Set arrays for state_list. ")')
   call allocate_lists_omp_SQ 

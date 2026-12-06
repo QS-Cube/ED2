@@ -42,6 +42,8 @@ def main():
                             'source/ham2vec.f90', 'source/get_expectation_values.f90',
                             'tests/audit_multivector_local_mag.f90']),
     ):
+        if (repo / 'source/ed2_kinds.f90').exists():
+            sources = ['source/ed2_kinds.f90'] + sources
         work = root / ('build-' + name)
         work.mkdir()
         compiler = shlex.split(args.fc)

@@ -86,6 +86,12 @@ jobs:
           set -eo pipefail
           source /opt/intel/oneapi/setvars.sh > "$RUNNER_TEMP/intel-setvars-build.log" 2>&1
           autoreconf -vfi
+          if ./configure FC=ifx FCFLAGS="-O2 -qopenmp -i8" --with-lapack=mkl \
+            > "$RUNNER_TEMP/ifx-integer-model-rejection.log" 2>&1; then
+            echo "Global integer promotion was unexpectedly accepted" >&2
+            exit 1
+          fi
+          grep -q 'Remove global INTEGER promotion options' "$RUNNER_TEMP/ifx-integer-model-rejection.log"
           ./configure FC=ifx FCFLAGS="-O2 -qopenmp -fp-model precise -qmkl=sequential" \
             --with-lapack=mkl
           make -j2
@@ -104,6 +110,20 @@ jobs:
           python3 -B tests/test_release_guards.py
           python3 -B tests/verify_ex9.py
           python3 -B tests/test_ex9_legacy_projection.py
+
+      - name: Explicit int64 ranks, LP64 boundaries and checkpoint migration
+        shell: bash
+        run: |
+          set -eo pipefail
+          source /opt/intel/oneapi/setvars.sh > /dev/null 2>&1
+          python3 -B tests/integer_kinds/validate_rank64.py \
+            --fc ifx --out "$RUNNER_TEMP/ifx-integer-ranks" --threads 2 --large --large-length 16
+          python3 -B tests/integer_kinds/checkpoint_roundtrip.py \
+            --fc ifx --flags="-O0 -g -check all -traceback" \
+            --out "$RUNNER_TEMP/ifx-integer-checkpoints"
+          python3 -B tests/integer_kinds/validate_cache_bounds.py \
+            --fc ifx --flags="-O0 -g -qopenmp -check all -traceback" \
+            --out "$RUNNER_TEMP/ifx-integer-cache-bounds"
 
       - name: Independent physical operators vs NumPy (OpenMP 1 and 4)
         shell: bash
@@ -133,7 +153,7 @@ jobs:
           ifx -O2 -qopenmp -fp-model precise -qmkl=sequential -I source \
             -o "$RUNNER_TEMP/ifx-blas-contract" \
             tests/cpc_blas_lapack_contract_driver.f90 \
-            source/blas_lapack_interfaces.o source/input_param.o \
+            source/ed2_kinds.o source/blas_lapack_interfaces.o source/input_param.o \
             source/lex_symmetry.o source/state_lists.o source/ham2vec.o source/eigen_solver.o
           mkdir -p "$RUNNER_TEMP/ifx-blas-output"
           ( cd "$RUNNER_TEMP/ifx-blas-output" && \
@@ -161,7 +181,7 @@ jobs:
           source /opt/intel/oneapi/setvars.sh > /dev/null 2>&1
           ifx -O2 -qopenmp -fp-model precise -qmkl=sequential -I source \
             -o "$RUNNER_TEMP/ifx-csr-driver" \
-            tests/cpc_csr_matvec_driver.f90 source/input_param.o \
+            tests/cpc_csr_matvec_driver.f90 source/ed2_kinds.o source/input_param.o \
             source/lex_symmetry.o source/state_lists.o source/ham2vec.o
           python3 -B tests/cpc_csr_main_regression.py \
             --driver "$RUNNER_TEMP/ifx-csr-driver" \
@@ -199,6 +219,10 @@ jobs:
         with:
           name: intel-ifx-oneapi-mkl-lp64-evidence
           path: |
+            ${{ runner.temp }}/ifx-integer-model-rejection.log
+            ${{ runner.temp }}/ifx-integer-ranks/**
+            ${{ runner.temp }}/ifx-integer-checkpoints/**
+            ${{ runner.temp }}/ifx-integer-cache-bounds/**
             ${{ runner.temp }}/intel-setvars*.log
             ${{ runner.temp }}/ifx-version.txt
             ${{ runner.temp }}/ifx-mkl-ldd.txt

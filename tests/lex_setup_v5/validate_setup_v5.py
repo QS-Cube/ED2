@@ -230,9 +230,10 @@ def main():
     for version, path in [('v4', args.v4_source), ('v5', args.v5_source)]:
         snapshot = out / ('source_' + version)
         snapshot.mkdir(exist_ok=True)
-        for name in source_files:
+        version_files = (['ed2_kinds.f90'] if (path / 'ed2_kinds.f90').exists() else []) + source_files
+        for name in version_files:
             shutil.copy2(str(path.resolve() / name), str(snapshot / name))
-        sources[version] = {name: o.sha(snapshot / name) for name in source_files}
+        sources[version] = {name: o.sha(snapshot / name) for name in version_files}
         binaries[version] = dict(
             group=o.compile_driver(snapshot, out / ('build_group_' + version), args.fc,
                                    oracle_dir / 'lex_driver.f90', True),

@@ -48,10 +48,15 @@ index is unsuitable. The selected strategy is printed as
 `ED2_SYMMETRY_STRATEGY`. The performance heuristic is not an assertion that
 one strategy is fastest for all inputs.
 
-The bounded-composition tables use 64-bit counts, while representative
-indices and the BLAS/LAPACK interface retain default-integer (LP64) indexing.
-The raw basis dimension must fit that index range. This change is not general
-support for arbitrarily large Hilbert spaces or unbounded group order.
+The bounded-composition counts, raw basis dimension, and representative
+labels use explicit 64-bit integers. The reduced dimension (`THS`), site maps,
+cache targets, and BLAS/LAPACK interface retain 32-bit LP64 indices. A raw
+dimension above `2^31-1` is supported when the counting tables fit int64 and
+the reduced basis and library operations fit their checked limits. Basis
+labels use eight bytes per retained state; site-permutation tables retain
+their four-byte entries. Memory, group-table budgets, chunk-count limits,
+and computational cost still constrain feasible inputs. See
+[integer kinds and large basis labels](../development/integer-kinds.md).
 
 For a GNU Fortran regression of representative ranks, occupation lists,
 normalization and symmetry-word indices against independent enumeration, run:

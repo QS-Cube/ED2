@@ -1,7 +1,8 @@
 ! Native Fortran LP64 interfaces for the BLAS/LAPACK subset used by ED2.
 ! No bind(C): in particular, ZDOTC uses the linked Fortran complex-result ABI.
 module blas_lapack_interfaces
-  use iso_fortran_env, only: real64, int32, int64, error_unit
+  use iso_fortran_env, only: real64, int64, error_unit
+  use ed2_kinds, only: blas_int
   implicit none
   private
   public :: zheevr, dstevx, dlamch, dznrm2, zdotc
@@ -11,23 +12,23 @@ module blas_lapack_interfaces
   interface
     subroutine zheevr(jobz, range, uplo, n, a, lda, vl, vu, il, iu, abstol, &
                       m, w, z, ldz, isuppz, work, lwork, rwork, lrwork, iwork, liwork, info)
-      import :: real64, int32
+      import :: real64, blas_int
       character(1), intent(in) :: jobz, range, uplo
-      integer(int32), intent(in) :: n, lda, il, iu, ldz, lwork, lrwork, liwork
+      integer(blas_int), intent(in) :: n, lda, il, iu, ldz, lwork, lrwork, liwork
       real(real64), intent(in) :: vl, vu, abstol
       complex(real64), intent(inout) :: a(lda,*)
-      integer(int32), intent(out) :: m, isuppz(*), iwork(*), info
+      integer(blas_int), intent(out) :: m, isuppz(*), iwork(*), info
       real(real64), intent(out) :: w(*), rwork(*)
       complex(real64), intent(out) :: z(ldz,*), work(*)
     end subroutine zheevr
 
     subroutine dstevx(jobz, range, n, d, e, vl, vu, il, iu, abstol, m, w, z, ldz, work, iwork, ifail, info)
-      import :: real64, int32
+      import :: real64, blas_int
       character(1), intent(in) :: jobz, range
-      integer(int32), intent(in) :: n, il, iu, ldz
+      integer(blas_int), intent(in) :: n, il, iu, ldz
       real(real64), intent(in) :: vl, vu, abstol
       real(real64), intent(inout) :: d(*), e(*)
-      integer(int32), intent(out) :: m, iwork(*), ifail(*), info
+      integer(blas_int), intent(out) :: m, iwork(*), ifail(*), info
       real(real64), intent(out) :: w(*), z(ldz,*), work(*)
     end subroutine dstevx
 
@@ -38,51 +39,51 @@ module blas_lapack_interfaces
     end function dlamch
 
     function dznrm2(n, x, incx) result(value)
-      import :: real64, int32
-      integer(int32), intent(in) :: n, incx
+      import :: real64, blas_int
+      integer(blas_int), intent(in) :: n, incx
       complex(real64), intent(in) :: x(*)
       real(real64) :: value
     end function dznrm2
 
     function zdotc(n, x, incx, y, incy) result(value)
-      import :: real64, int32
-      integer(int32), intent(in) :: n, incx, incy
+      import :: real64, blas_int
+      integer(blas_int), intent(in) :: n, incx, incy
       complex(real64), intent(in) :: x(*), y(*)
       complex(real64) :: value
     end function zdotc
 
     subroutine zgemm(transa, transb, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc)
-      import :: real64, int32
+      import :: real64, blas_int
       character(1), intent(in) :: transa, transb
-      integer(int32), intent(in) :: m, n, k, lda, ldb, ldc
+      integer(blas_int), intent(in) :: m, n, k, lda, ldb, ldc
       complex(real64), intent(in) :: alpha, beta, a(lda,*), b(ldb,*)
       complex(real64), intent(inout) :: c(ldc,*)
     end subroutine zgemm
 
     subroutine zcopy(n, x, incx, y, incy)
-      import :: real64, int32
-      integer(int32), intent(in) :: n, incx, incy
+      import :: real64, blas_int
+      integer(blas_int), intent(in) :: n, incx, incy
       complex(real64), intent(in) :: x(*)
       complex(real64), intent(out) :: y(*)
     end subroutine zcopy
 
     subroutine zaxpy(n, alpha, x, incx, y, incy)
-      import :: real64, int32
-      integer(int32), intent(in) :: n, incx, incy
+      import :: real64, blas_int
+      integer(blas_int), intent(in) :: n, incx, incy
       complex(real64), intent(in) :: alpha, x(*)
       complex(real64), intent(inout) :: y(*)
     end subroutine zaxpy
 
     subroutine zscal(n, alpha, x, incx)
-      import :: real64, int32
-      integer(int32), intent(in) :: n, incx
+      import :: real64, blas_int
+      integer(blas_int), intent(in) :: n, incx
       complex(real64), intent(in) :: alpha
       complex(real64), intent(inout) :: x(*)
     end subroutine zscal
 
     subroutine zdscal(n, alpha, x, incx)
-      import :: real64, int32
-      integer(int32), intent(in) :: n, incx
+      import :: real64, blas_int
+      integer(blas_int), intent(in) :: n, incx
       real(real64), intent(in) :: alpha
       complex(real64), intent(inout) :: x(*)
     end subroutine zdscal
@@ -90,7 +91,7 @@ module blas_lapack_interfaces
 contains
   subroutine check_lapack_info(routine, info)
     character(*), intent(in) :: routine
-    integer(int32), intent(in) :: info
+    integer(blas_int), intent(in) :: info
     if (info /= 0) then
       write(error_unit,'(a,a,i0)') trim(routine), ': LAPACK INFO = ', info
       error stop 1
@@ -98,11 +99,11 @@ contains
   end subroutine check_lapack_info
 
   subroutine zheevr_workspace_lengths(n, work_query, rwork_query, iwork_query, lwork, lrwork, liwork)
-    integer(int32), intent(in) :: n, iwork_query
+    integer(blas_int), intent(in) :: n, iwork_query
     complex(real64), intent(in) :: work_query
     real(real64), intent(in) :: rwork_query
-    integer(int32), intent(out) :: lwork, lrwork, liwork
-    integer(int32) :: lwmin, lrwmin, liwmin
+    integer(blas_int), intent(out) :: lwork, lrwork, liwork
+    integer(blas_int) :: lwmin, lrwmin, liwmin
     ! Netlib ZHEEVR uses one element in each workspace for N <= 1,
     ! and requires 2*N, 24*N, 10*N respectively for N > 1.
     ! Check before integer multiplication/conversion, including LP64 overflow.
@@ -129,8 +130,8 @@ contains
 
   function checked_length(value, minimum) result(length)
     real(real64), intent(in) :: value
-    integer(int32), intent(in) :: minimum
-    integer(int32) :: length
+    integer(blas_int), intent(in) :: minimum
+    integer(blas_int) :: length
     ! LAPACK double precision is IEEE binary64 on supported ED2 platforms.
     ! Use the exponent bits: -Ofast/-ffinite-math-only may otherwise fold an
     ! IEEE_IS_FINITE check to true, defeating validation of backend output.
@@ -143,6 +144,6 @@ contains
       error stop 1
     end if
     ! Round up rather than underallocate if a backend returns a fractional value.
-    length = ceiling(value,kind=int32)
+    length = ceiling(value,kind=blas_int)
   end function checked_length
 end module blas_lapack_interfaces
