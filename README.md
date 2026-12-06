@@ -66,8 +66,10 @@ and is verified separately from GNU. Use conservative
 commands. ILP64 libraries are incompatible with the declared LP64 interfaces.
 
 Raw basis counts and representative labels use explicit 64-bit integers.
+CSR row offsets and retained-entry positions also use explicit 64-bit integers.
 Site indices, reduced matrix indices, and BLAS/LAPACK arguments remain 32-bit;
-the raw state count can therefore exceed `2^31-1` without an ILP64 library.
+the raw state count and CSR entry total can therefore exceed `2^31-1`
+without an ILP64 library, within the checked allocation limits.
 Do not add `-i8` or `-fdefault-integer-8`: global default-integer promotion is
 rejected with an early diagnostic. See the
 [integer kinds and large basis guide](docs/development/integer-kinds.md)

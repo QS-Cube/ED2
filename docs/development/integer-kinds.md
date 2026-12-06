@@ -8,6 +8,7 @@ The kind choices are centralized in `source/ed2_kinds.f90`.
 | Role | Kind | Examples |
 | --- | --- | --- |
 | Raw basis counts and coordinates | `basis_int = int64` | counting tables, raw dimension, `list_s`, rank/unrank residuals, sorting keys |
+| CSR storage offsets and byte counts | `offset_int = int64` | row pointers, retained-entry positions, allocation extents, cache payload accounting |
 | Compact array and site indices | `index_int = int32` | reduced `THS`, site permutations, cache targets, sort order, chunk descriptors |
 | BLAS/LAPACK integer arguments | `blas_int = int32` | vector lengths, leading dimensions, work arrays, `INFO` |
 
@@ -57,10 +58,31 @@ with `ZCOPY`, avoiding a flattened `dim*NOK` or `n*n` length that can overflow
 before the call. Projected/dense workspace bounds are checked before their
 integer products are formed.
 
-Cache row widths and CSR extents are calculated in int64 and checked before
-conversion. CSR entry totals still have a 32-bit row-pointer limit. Memory
-accounting requests `SIZE(...,kind=int64)` directly, rather than converting
-an already-overflowed default-integer result.
+Cache row widths and the `THS+1` row-pointer array length are calculated in
+int64 and checked before conversion to an index. CSR row-pointer **values**,
+retained-entry positions, and value-array allocation extents remain int64
+throughout construction and multiplication. Both the padded-to-CSR path and
+the direct two-pass path support entry totals above `2^31-1`; target column
+numbers and vector dimensions remain int32. This does not require ILP64 BLAS.
+
+`checked_offset_add` and `checked_offset_product` reject negative operands
+and int64 overflow before evaluating the requested arithmetic. Construction
+checks each one-based terminal pointer and the CSR payload before allocating
+the value arrays. The terminal pointer reserves one beyond the last entry;
+the byte-count limit can be tighter than this offset limit. The row-pointer
+array still requires `THS+1 <= 2^31-1`. Memory accounting requests
+`SIZE(...,kind=offset_int)` directly, avoiding an overflowing default-integer
+intermediate. Array allocation may still fail when physical resources are
+insufficient.
+
+With 128-bit complex coefficients, the CSR payload is
+`8*(THS+1) + 20*entries` bytes: eight bytes per row pointer, four per column
+number, and sixteen per coefficient. Relative to the earlier int32-offset
+layout, only the row-pointer array grows, by `4*(THS+1)` bytes. Record order,
+stored zeros, duplicate target records, and complex accumulation order are
+preserved. Existing checkpoints contain no CSR arrays and retain their V2
+format. External clients that directly inspect `ham2vec::csr_rowptr` must
+recompile against its int64 declaration.
 
 Representative labels now take eight bytes per reduced state, compared with
 four previously. The normalization still takes eight bytes. Site maps retain
@@ -108,6 +130,15 @@ python3 -B tests/integer_kinds/checkpoint_roundtrip.py \
 python3 -B tests/integer_kinds/validate_cache_bounds.py \
   --fc gfortran --out /tmp/ed2-cache-bounds
 ```
+
+The cache gate includes 45 native executions: 26 valid cases and 19
+deliberate rejections. Its checked arithmetic is compared with Python
+arbitrary-precision results. Five fixtures run the production CSR `H*x`
+kernel on just six allocated records with shifted Fortran lower bounds,
+crossing `2^31` and `2^32` and reaching a terminal pointer of `2^63-1`.
+They include an empty row, duplicate targets, an explicit zero and exact
+complex results. This verifies large-offset addressing without allocating
+billions of records; it is not a large-memory performance or allocation test.
 
 The compact rank gate checks selected coordinates against independent
 Python integer combinadics, including boundaries at `2^31`, `2^32`, `2^53`

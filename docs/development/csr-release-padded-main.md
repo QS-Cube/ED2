@@ -58,7 +58,8 @@ optimization only reduces the long-lived cached-storage payload
 after the one-time construction. No claim of lowering peak
 RAM allocation or preventing initialization OOM is made.
 
-For a representative **ten-site alternating S1/2, S1 OBC**
+In the original int32-offset validation, a representative
+**ten-site alternating S1/2, S1 OBC**
 general XYZ + transverse-field chain (full basis **D=7776**),
 real or nonreal DM:
 
@@ -67,6 +68,9 @@ real or nonreal DM:
 | Original padded complex + index arrays released | 14,463,360 |
 | CSR complex arrays retained | 3,867,268 |
 | Steady-state allocated cache payload saving | **10,596,092** |
+
+The current int64-offset layout adds `4*(D+1)` bytes to the CSR payload
+(31,108 bytes for this example); the padded arrays retain int32 targets.
 
 Thus this generic example can reduce the long-lived payload
 by ~10.60 MB (decimal), but not the construction peak. For a

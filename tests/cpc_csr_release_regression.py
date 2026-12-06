@@ -96,7 +96,7 @@ def check_case(root, driver, n, dm, threads, timeout, allow_fp_reassociation=Fal
             assert m
             entries, extra = map(int, m.groups())
             assert entries >= rows
-            assert extra == 20*entries+4*(rows+1)
+            assert extra == 20*entries+8*(rows+1)
             data.update(entries=entries, csr_extra_bytes=extra)
         if mode == "release":
             m = re.search(

@@ -1,5 +1,6 @@
 module ham2vec
-  use ed2_kinds, only: basis_int, index_int, checked_index
+  use ed2_kinds, only: basis_int, offset_int, index_int, checked_index, &
+    checked_offset_add, checked_offset_product
   implicit none
   complex(8), parameter :: zu = (1.0d0,0.0d0), zi = (0.0d0,1.0d0), zz = (0.0d0,0.0d0)
   real(8), parameter :: eps = 1.0d-15
@@ -14,17 +15,24 @@ module ham2vec
   ! Optional coefficient-certified upper bound on padded cache row width.
   logical, save :: cache_coeff_bound=.false.
   logical, save :: csr_direct_build=.false.
-  integer(index_int), allocatable, save :: csr_rowptr(:),csr_target(:)
+  ! Positions in the retained-record stream may exceed the reduced dimension.
+  ! Only these offsets are widened; targets remain LP64 vector indices.
+  integer(offset_int), allocatable, save :: csr_rowptr(:)
+  integer(index_int), allocatable, save :: csr_target(:)
   complex(8), allocatable, save :: csr_coeff(:)
+  integer(offset_int), parameter, private :: cache_record_bytes = &
+    int(storage_size(0_index_int)/8,offset_int) + int(storage_size(zz)/8,offset_int)
+  integer(offset_int), parameter, private :: csr_offset_bytes = &
+    int(storage_size(0_offset_int)/8,offset_int)
+  private :: csr_payload_bytes, padded_payload_bytes
   !
 contains
 
   subroutine configure_csr_complex_cache(lv)
-    use iso_fortran_env, only: int64
     use input_param, only: wk_dim
     integer, intent(in) :: lv
-    integer :: status,release_status,istat,i,j,nnz,p,rowptr_length
-    integer(int64) :: entries,extra_bytes,old_bytes
+    integer :: status,release_status,istat,i,j,nnz,rowptr_length
+    integer(offset_int) :: entries,p,extra_bytes,old_bytes
     character(len=16) :: setting,release_setting
     setting=''
     call get_environment_variable('ED2_CSR_COMPLEX_CACHE',setting,status=status)
@@ -62,8 +70,7 @@ contains
     ! No sorting or floating-point reassociation is allowed.
     allocate(csr_rowptr(rowptr_length),stat=istat)
     if(istat/=0)error stop 'ED2_CSR_COMPLEX_CACHE row allocation failed'
-    csr_rowptr(1)=1
-    entries=0_int64
+    csr_rowptr(1)=1_offset_int
     do i=1,lv
       nnz=0
       do j=1,size(wk_loc,1)
@@ -72,13 +79,14 @@ contains
           error stop 'ED2_CSR_COMPLEX_CACHE invalid target'
         nnz=nnz+1
       end do
-      entries=entries+int(nnz,int64)
-      if(entries>=int(huge(i),int64)) &
-        error stop 'ED2_CSR_COMPLEX_CACHE row index capacity exceeded'
-      csr_rowptr(i+1)=int(entries)+1
+      csr_rowptr(i+1)=checked_offset_add(csr_rowptr(i),int(nnz,offset_int), &
+        'ED2_CSR_COMPLEX_CACHE terminal row offset')
     end do
 
-    allocate(csr_target(int(entries)),csr_coeff(int(entries)),stat=istat)
+    entries=csr_rowptr(rowptr_length)-1_offset_int
+    extra_bytes=csr_payload_bytes(int(rowptr_length,offset_int),entries)
+    old_bytes=padded_payload_bytes(int(size(wk_loc,1),offset_int),int(size(wk_loc,2),offset_int))
+    allocate(csr_target(entries),csr_coeff(entries),stat=istat)
     if(istat/=0)error stop 'ED2_CSR_COMPLEX_CACHE values allocation failed'
     do i=1,lv
       p=csr_rowptr(i)
@@ -86,19 +94,14 @@ contains
         if(wk_loc(j,i)==0)exit
         csr_target(p)=wk_loc(j,i)
         csr_coeff(p)=wk_ele(j,i)
-        p=p+1
+        p=p+1_offset_int
       end do
       if(p/=csr_rowptr(i+1))error stop 'ED2_CSR_COMPLEX_CACHE row count mismatch'
     end do
-    extra_bytes=int(storage_size(csr_rowptr)/8,int64)*size(csr_rowptr,kind=int64)+ &
-      int(storage_size(csr_target)/8,int64)*size(csr_target,kind=int64)+ &
-      int(storage_size(csr_coeff)/8,int64)*size(csr_coeff,kind=int64)
     write(*,'(a,i0,a,i0)') &
-      'Hamiltonian action: csr-complex cache entries=',size(csr_coeff), &
+      'Hamiltonian action: csr-complex cache entries=',size(csr_coeff,kind=offset_int), &
       ', extra_bytes=',extra_bytes
     if(csr_release_padded)then
-      old_bytes=int(storage_size(wk_loc)/8,int64)*size(wk_loc,kind=int64)+ &
-        int(storage_size(wk_ele)/8,int64)*size(wk_ele,kind=int64)
       ! Peak construction memory still includes both representations.
       ! Deallocation reduces long-lived cached storage, not peak RSS.
       deallocate(wk_loc,wk_ele,stat=istat)
@@ -108,6 +111,21 @@ contains
         ', net_saved_bytes=',old_bytes-extra_bytes
     end if
   end subroutine configure_csr_complex_cache
+
+  function csr_payload_bytes(rowptr_count,entries) result(bytes)
+    integer(offset_int), intent(in) :: rowptr_count,entries
+    integer(offset_int) :: bytes,row_bytes,record_bytes
+    row_bytes=checked_offset_product(rowptr_count,csr_offset_bytes,'CSR row-pointer bytes')
+    record_bytes=checked_offset_product(entries,cache_record_bytes,'CSR record bytes')
+    bytes=checked_offset_add(row_bytes,record_bytes,'CSR payload bytes')
+  end function csr_payload_bytes
+
+  function padded_payload_bytes(width,rows) result(bytes)
+    integer(offset_int), intent(in) :: width,rows
+    integer(offset_int) :: bytes,records
+    records=checked_offset_product(width,rows,'Hamiltonian cache record count')
+    bytes=checked_offset_product(records,cache_record_bytes,'Hamiltonian cache payload bytes')
+  end function padded_payload_bytes
 
 
   subroutine coefficient_certified_cache_width(width)
@@ -155,7 +173,6 @@ contains
       c_down_spin, a2_down_spin, c2_down_spin
     use input_param, only: NODmax,NODmin,NO_one,NO_two,p_one,p_two,list_s,list_r,explist, &
       Jint,hvec,NOS,local_NODmax,local_spin,wk_dim,MNTE
-    use iso_fortran_env, only: int64
     implicit none
     integer, intent(in)::lv
     integer(basis_int) :: s
@@ -163,10 +180,10 @@ contains
     integer :: n0, n1, n2, i1, i2, dN
     integer :: i, j, ell(6), jd, max_jd,nominal_width,width_status
     integer :: direct_status,prereq_status,alloc_status
-    integer :: pass,first,last,batch_rows,ib,batch_max,nnz,pos,rowptr_length
+    integer :: pass,first,last,batch_rows,ib,batch_max,nnz,rowptr_length
     integer, parameter :: direct_batch_rows=64
-    integer(int64) :: nominal_bytes,bounded_bytes,bytes_per_element
-    integer(int64) :: entries,extra_bytes,stage_bytes,max_stage_bytes,batch_first
+    integer(offset_int) :: nominal_records,nominal_bytes,bounded_bytes
+    integer(offset_int) :: entries,pos,extra_bytes,stage_bytes,max_stage_bytes,batch_first,peak_bytes
     character(len=16) :: width_setting,direct_setting,prereq_setting
     integer, allocatable :: ni(:), st_list(:)
     complex(8) :: c
@@ -195,14 +212,23 @@ contains
         call coefficient_certified_cache_width(wk_dim1)
         if(wk_dim1<1.or.wk_dim1>nominal_width) &
           error stop 'ED2_CACHE_COEFF_BOUND invalid row width'
-        bytes_per_element=int(storage_size(wk_dim1)/8,int64)+ &
-          int(storage_size(c)/8,int64)
-        nominal_bytes=bytes_per_element*int(nominal_width,int64)*int(wk_dim,int64)
-        bounded_bytes=bytes_per_element*int(wk_dim1,int64)*int(wk_dim,int64)
-        write(*,'(a,i0,a,i0,a,i0)') &
-          'Hamiltonian cache: coefficient-bound width=',wk_dim1, &
-          ', nominal_width=',nominal_width, &
-          ', initial_bytes_saved=',nominal_bytes-bounded_bytes
+        nominal_records=checked_offset_product(int(nominal_width,offset_int),int(wk_dim,offset_int), &
+          'Hamiltonian cache nominal record count')
+        if(nominal_records<=huge(nominal_bytes)/cache_record_bytes)then
+          nominal_bytes=nominal_records*cache_record_bytes
+          bounded_bytes=padded_payload_bytes(int(wk_dim1,offset_int),int(wk_dim,offset_int))
+          write(*,'(a,i0,a,i0,a,i0)') &
+            'Hamiltonian cache: coefficient-bound width=',wk_dim1, &
+            ', nominal_width=',nominal_width, &
+            ', initial_bytes_saved=',nominal_bytes-bounded_bytes
+        else
+          ! Direct CSR does not allocate the hypothetical full padded cache.
+          ! An unrepresentable diagnostic must not reject that valid path.
+          write(*,'(a,i0,a,i0,a)') &
+            'Hamiltonian cache: coefficient-bound width=',wk_dim1, &
+            ', nominal_width=',nominal_width, &
+            ', initial_bytes_saved=unrepresentable (nominal payload exceeds int64)'
+        end if
       end if
     else
       wk_dim1=checked_index(int(MNTE,basis_int)+1_basis_int,'Hamiltonian cache row width')
@@ -245,24 +271,22 @@ contains
     if(csr_direct_build)then
       allocate(csr_rowptr(rowptr_length),stat=alloc_status)
       if(alloc_status/=0)error stop 'ED2_CSR_DIRECT_BUILD rowptr allocation failed'
-      csr_rowptr(1)=1
-      entries=0_int64
-      max_stage_bytes=0_int64
+      csr_rowptr(1)=1_offset_int
+      max_stage_bytes=0_offset_int
       ! Pass 1 counts occupied records with no global padded matrix.
       ! Pass 2 allocates EXACT CSR capacity and generates the same rows.
       do pass=1,2
         ! The final loop increment and the provisional last row may lie
         ! beyond int32 even though every actual row index fits. Keep the
         ! batch ordinal in int64 and narrow only endpoints bounded by lv.
-        do batch_first=1_int64,int(lv,int64),int(direct_batch_rows,int64)
+        do batch_first=1_offset_int,int(lv,offset_int),int(direct_batch_rows,offset_int)
           first=int(batch_first,index_int)
-          last=int(min(int(lv,int64),batch_first+int(direct_batch_rows-1,int64)),index_int)
+          last=int(min(int(lv,offset_int),batch_first+int(direct_batch_rows-1,offset_int)),index_int)
           batch_rows=last-first+1
+          stage_bytes=padded_payload_bytes(int(wk_dim1,offset_int),int(batch_rows,offset_int))
+          max_stage_bytes=max(max_stage_bytes,stage_bytes)
           allocate(wk_loc(wk_dim1,batch_rows),wk_ele(wk_dim1,batch_rows),stat=alloc_status)
           if(alloc_status/=0)error stop 'ED2_CSR_DIRECT_BUILD batch allocation failed'
-          stage_bytes=int(storage_size(wk_loc)/8,int64)*size(wk_loc,kind=int64)+ &
-            int(storage_size(wk_ele)/8,int64)*size(wk_ele,kind=int64)
-          max_stage_bytes=max(max_stage_bytes,stage_bytes)
           call fill_cache_batch(first,last,batch_max)
           max_jd=max(max_jd,batch_max)
           do i=first,last
@@ -275,18 +299,16 @@ contains
               nnz=nnz+1
             end do
             if(pass==1)then
-              entries=entries+int(nnz,int64)
-              if(entries>=int(huge(i),int64)) &
-                error stop 'ED2_CSR_DIRECT_BUILD row offset capacity exceeded'
-              csr_rowptr(i+1)=int(entries)+1
+              csr_rowptr(i+1)=checked_offset_add(csr_rowptr(i),int(nnz,offset_int), &
+                'ED2_CSR_DIRECT_BUILD terminal row offset')
             else
-              if(nnz/=csr_rowptr(i+1)-csr_rowptr(i)) &
+              if(int(nnz,offset_int)/=csr_rowptr(i+1)-csr_rowptr(i)) &
                 error stop 'ED2_CSR_DIRECT_BUILD two-pass row count mismatch'
               pos=csr_rowptr(i)
               do j=1,nnz
                 csr_target(pos)=wk_loc(j,ib)
                 csr_coeff(pos)=wk_ele(j,ib)
-                pos=pos+1
+                pos=pos+1_offset_int
               end do
               if(pos/=csr_rowptr(i+1)) &
                 error stop 'ED2_CSR_DIRECT_BUILD row copy mismatch'
@@ -295,21 +317,22 @@ contains
           deallocate(wk_loc,wk_ele)
         end do
         if(pass==1)then
-          allocate(csr_target(int(entries)),csr_coeff(int(entries)),stat=alloc_status)
+          entries=csr_rowptr(rowptr_length)-1_offset_int
+          extra_bytes=csr_payload_bytes(int(rowptr_length,offset_int),entries)
+          peak_bytes=checked_offset_add(extra_bytes,max_stage_bytes,'CSR direct construction peak bytes')
+          allocate(csr_target(entries),csr_coeff(entries),stat=alloc_status)
           if(alloc_status/=0)error stop 'ED2_CSR_DIRECT_BUILD CSR allocation failed'
         end if
       end do
-      extra_bytes=int(storage_size(csr_rowptr)/8,int64)*size(csr_rowptr,kind=int64)+ &
-        int(storage_size(csr_target)/8,int64)*size(csr_target,kind=int64)+ &
-        int(storage_size(csr_coeff)/8,int64)*size(csr_coeff,kind=int64)
       write(*,'(a,i0,a,i0)') &
-        'Hamiltonian action: csr-complex cache entries=',size(csr_coeff), &
+        'Hamiltonian action: csr-complex cache entries=',size(csr_coeff,kind=offset_int), &
         ', extra_bytes=',extra_bytes
       write(*,'(a,i0,a,i0,a,i0)') &
         'Hamiltonian action: csr-direct-build passes=',2, &
         ', max_staging_bytes=',max_stage_bytes, &
-        ', peak_cache_payload_upper_bytes=',extra_bytes+max_stage_bytes
+        ', peak_cache_payload_upper_bytes=',peak_bytes
     else
+      bounded_bytes=padded_payload_bytes(int(wk_dim1,offset_int),int(wk_dim,offset_int))
       allocate(wk_loc(wk_dim1,wk_dim))
       allocate(wk_ele(wk_dim1,wk_dim))
       call fill_cache_batch(1,wk_dim,max_jd)
@@ -722,6 +745,7 @@ contains
     integer :: j, i, ell(6)
     integer, allocatable ::ni(:), st_list(:)
     integer(basis_int) :: s
+    integer(offset_int) :: pos
     integer(index_int) :: id,wk_dim1
     integer :: n0, n1, n2, i1, i2, dN
     complex(8) :: c
@@ -740,11 +764,11 @@ contains
     end if
 
     if(csr_complex_cache)then
-      !$omp parallel do private(i,j)
+      !$omp parallel do private(i,pos)
       do i = 1, wk_dim
         v0(i) = 0.0d0
-        do j = csr_rowptr(i),csr_rowptr(i+1)-1
-          v0(i) = v0(i) + csr_coeff(j) * v1(csr_target(j))
+        do pos = csr_rowptr(i),csr_rowptr(i+1)-1_offset_int
+          v0(i) = v0(i) + csr_coeff(pos) * v1(csr_target(pos))
         end do
       end do
     else
