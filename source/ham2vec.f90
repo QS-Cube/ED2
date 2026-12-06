@@ -169,6 +169,7 @@ contains
   end subroutine coefficient_certified_cache_width
 
   subroutine make_wk_loc_and_ele(lv)
+    use iso_fortran_env, only: file_storage_size,error_unit
     use state_lists, only: j_flip_ni, representative_SQ, findstate, list_fly, a_down_spin, &
       c_down_spin, a2_down_spin, c2_down_spin
     use input_param, only: NODmax,NODmin,NO_one,NO_two,p_one,p_two,list_s,list_r,explist, &
@@ -182,12 +183,20 @@ contains
     integer :: direct_status,prereq_status,alloc_status
     integer :: pass,first,last,batch_max,rowptr_length
     integer :: direct_batch_rows, batch_status, batch_ios, stage_rows
+    integer :: method_status,physical_passes,spool_unit,io_status
     integer, parameter :: default_direct_batch_rows=64
     integer(offset_int) :: nominal_records,nominal_bytes,bounded_bytes
     integer(offset_int) :: entries,pos,extra_bytes,max_stage_bytes,batch_first,peak_bytes
+    integer(offset_int) :: rows_generated,spool_bytes,spool_capacity,spool_size,spool_position
+    integer(offset_int) :: spool_end_position,rowptr_bytes,staging_peak,first_entry,last_entry
     character(len=16) :: width_setting,direct_setting,prereq_setting
     character(len=32) :: batch_setting
+    character(len=16) :: method_setting
+    character(len=256) :: io_message
+    logical :: spool_build,spool_open
     integer, allocatable :: ni(:), st_list(:)
+    integer(index_int), allocatable :: spool_target(:)
+    complex(8), allocatable :: spool_coeff(:)
     complex(8) :: c
     !
     if(lv<1)error stop 'Hamiltonian cache requires a positive reduced dimension'
@@ -249,6 +258,9 @@ contains
       error stop 'ED2_CSR_DIRECT_BUILD flag too long or invalid'
     end if
     csr_direct_build=direct_status==0.and.trim(adjustl(direct_setting))=='1'
+    spool_build=.false.
+    spool_open=.false.
+    io_message=''
     if(csr_direct_build)then
       prereq_setting=''
       call get_environment_variable('ED2_CSR_COMPLEX_CACHE',prereq_setting,status=prereq_status)
@@ -259,6 +271,16 @@ contains
       if(prereq_status/=0.or.trim(adjustl(prereq_setting))/='1') &
         error stop 'ED2_CSR_DIRECT_BUILD requires ED2_CSR_RELEASE_PADDED_CACHE=1'
       if(wk_dim/=lv)error stop 'ED2_CSR_DIRECT_BUILD requires fully cached matrix'
+      call get_environment_variable('ED2_CSR_DIRECT_METHOD',method_setting,status=method_status)
+      if(method_status==1)then
+        method_setting='two_pass'
+      else if(method_status/=0)then
+        error stop 'ED2_CSR_DIRECT_METHOD invalid or too long'
+      end if
+      method_setting=adjustl(method_setting)
+      if(trim(method_setting)/='two_pass'.and.trim(method_setting)/='spool') &
+        error stop 'ED2_CSR_DIRECT_METHOD must be two_pass or spool'
+      spool_build=trim(method_setting)=='spool'
       rowptr_length=checked_index(int(lv,basis_int)+1_basis_int,'CSR row-pointer extent')
       csr_complex_cache=.true.
       csr_release_padded=.true.
@@ -289,12 +311,41 @@ contains
       end if
       stage_rows=min(lv,direct_batch_rows)
       max_stage_bytes=padded_payload_bytes(int(wk_dim1,offset_int),int(stage_rows,offset_int))
+      rows_generated=0_offset_int
+      spool_bytes=0_offset_int
+      spool_end_position=1_offset_int
+      staging_peak=0_offset_int
+      physical_passes=2
+      if(spool_build)then
+        physical_passes=1
+        ! Native stream I/O has no record markers. Check file storage units,
+        ! then verify the actual stream size after writing. IOLENGTH is not
+        ! used: Intel's default direct-access RECL units can be four bytes
+        ! even though stream positions and file storage units are bytes.
+        if(file_storage_size/=8)error stop 'ED2_CSR_DIRECT_METHOD spool requires 8-bit file storage units'
+        spool_capacity=checked_offset_product(int(wk_dim1,offset_int),int(stage_rows,offset_int), &
+          'CSR spool batch capacity')
+        rowptr_bytes=csr_payload_bytes(int(rowptr_length,offset_int),0_offset_int)
+        staging_peak=checked_offset_add(rowptr_bytes, &
+          checked_offset_product(2_offset_int,max_stage_bytes,'CSR spool staging bytes'), &
+          'CSR spool staging peak bytes')
+        allocate(spool_target(spool_capacity),spool_coeff(spool_capacity),stat=alloc_status)
+        if(alloc_status/=0)error stop 'ED2_CSR_DIRECT_METHOD spool buffer allocation failed'
+        ! The runtime chooses a unique scratch file; no user file is named
+        ! or replaced. Scratch placement follows the compiler's runtime policy.
+        open(newunit=spool_unit,status='scratch',access='stream',form='unformatted', &
+          action='readwrite',iostat=io_status,iomsg=io_message)
+        call check_spool_io(io_status,'open scratch stream',io_message)
+        spool_open=.true.
+      end if
       allocate(wk_loc(wk_dim1,stage_rows),wk_ele(wk_dim1,stage_rows),stat=alloc_status)
-      if(alloc_status/=0)error stop 'ED2_CSR_DIRECT_BUILD batch allocation failed'
+      if(alloc_status/=0)call fail_spool('batch allocation failed','')
       write(*,'(a,i0)')'ED2_CSR_DIRECT_BATCH_ROWS ',stage_rows
+      write(*,'(a,a)')'ED2_CSR_DIRECT_METHOD ',trim(method_setting)
       ! Pass 1 counts occupied records with no global padded matrix.
-      ! Pass 2 allocates EXACT CSR capacity and generates the same rows.
-      do pass=1,2
+      ! The default generates the rows again in pass 2. Spool mode instead
+      ! retains each generated batch on disk and never regenerates a row.
+      do pass=1,physical_passes
         ! The final loop increment and the provisional last row may lie
         ! beyond int32 even though every actual row index fits. Keep the
         ! batch ordinal in int64 and narrow only endpoints bounded by lv.
@@ -302,6 +353,8 @@ contains
           first=int(batch_first,index_int)
           last=int(min(int(lv,offset_int),batch_first+int(direct_batch_rows-1,offset_int)),index_int)
           call fill_cache_batch(first,last,batch_max,pass)
+          rows_generated=checked_offset_add(rows_generated,int(last-first+1,offset_int), &
+            'CSR direct generated row count')
           max_jd=max(max_jd,batch_max)
           ! The worker stores row counts in pass 1. Convert them to the
           ! ordered, checked prefix sum only after the parallel region.
@@ -310,22 +363,58 @@ contains
               csr_rowptr(i+1)=checked_offset_add(csr_rowptr(i),csr_rowptr(i+1), &
                 'ED2_CSR_DIRECT_BUILD terminal row offset')
             end do
+            if(spool_build)call write_spool_batch(first,last)
           end if
         end do
         if(pass==1)then
           entries=csr_rowptr(rowptr_length)-1_offset_int
           extra_bytes=csr_payload_bytes(int(rowptr_length,offset_int),entries)
-          peak_bytes=checked_offset_add(extra_bytes,max_stage_bytes,'CSR direct construction peak bytes')
+          if(spool_build)then
+            ! Flush catches deferred write errors before final CSR allocation.
+            flush(spool_unit,iostat=io_status,iomsg=io_message)
+            call check_spool_io(io_status,'flush failed',io_message)
+            inquire(unit=spool_unit,size=spool_size,pos=spool_position,iostat=io_status,iomsg=io_message)
+            call check_spool_io(io_status,'inspect scratch stream',io_message)
+            if(spool_size/=spool_bytes.or.spool_position/=spool_end_position) &
+              call fail_spool('scratch stream size mismatch','')
+            rewind(spool_unit,iostat=io_status,iomsg=io_message)
+            call check_spool_io(io_status,'rewind scratch stream',io_message)
+            ! Neither staging representation overlaps the exact final arrays.
+            deallocate(wk_loc,wk_ele,spool_target,spool_coeff,stat=alloc_status)
+            if(alloc_status/=0)call fail_spool('staging deallocation failed','')
+            peak_bytes=max(staging_peak,extra_bytes)
+          else
+            peak_bytes=checked_offset_add(extra_bytes,max_stage_bytes,'CSR direct construction peak bytes')
+          end if
           allocate(csr_target(entries),csr_coeff(entries),stat=alloc_status)
-          if(alloc_status/=0)error stop 'ED2_CSR_DIRECT_BUILD CSR allocation failed'
+          if(alloc_status/=0)call fail_spool('CSR allocation failed','')
+          if(spool_build)then
+            do batch_first=1_offset_int,int(lv,offset_int),int(direct_batch_rows,offset_int)
+              first=int(batch_first,index_int)
+              last=int(min(int(lv,offset_int),batch_first+int(direct_batch_rows-1,offset_int)),index_int)
+              first_entry=csr_rowptr(first)
+              last_entry=csr_rowptr(last+1)-1_offset_int
+              read(spool_unit,iostat=io_status,iomsg=io_message) &
+                csr_target(first_entry:last_entry),csr_coeff(first_entry:last_entry)
+              call check_spool_io(io_status,'read scratch batch',io_message)
+            end do
+            inquire(unit=spool_unit,pos=spool_position,iostat=io_status,iomsg=io_message)
+            call check_spool_io(io_status,'inspect restored stream position',io_message)
+            if(spool_position/=spool_end_position)call fail_spool('restored stream position mismatch','')
+            close(spool_unit,status='delete',iostat=io_status,iomsg=io_message)
+            call check_spool_io(io_status,'close scratch stream',io_message)
+            spool_open=.false.
+          end if
         end if
       end do
-      deallocate(wk_loc,wk_ele)
+      if(.not.spool_build)deallocate(wk_loc,wk_ele)
+      write(*,'(a,i0)')'ED2_CSR_DIRECT_ROWS_GENERATED ',rows_generated
+      write(*,'(a,i0)')'ED2_CSR_DIRECT_SPOOL_BYTES ',spool_bytes
       write(*,'(a,i0,a,i0)') &
         'Hamiltonian action: csr-complex cache entries=',size(csr_coeff,kind=offset_int), &
         ', extra_bytes=',extra_bytes
       write(*,'(a,i0,a,i0,a,i0)') &
-        'Hamiltonian action: csr-direct-build passes=',2, &
+        'Hamiltonian action: csr-direct-build passes=',physical_passes, &
         ', max_staging_bytes=',max_stage_bytes, &
         ', peak_cache_payload_upper_bytes=',peak_bytes
     else
@@ -341,6 +430,60 @@ contains
     if(.not.csr_direct_build)call configure_csr_complex_cache(lv)
     return
   contains
+    subroutine check_spool_io(status,context,message)
+      integer, intent(in) :: status
+      character(*), intent(in) :: context,message
+      if(status/=0)call fail_spool(context,message)
+    end subroutine check_spool_io
+
+    subroutine fail_spool(context,message)
+      character(*), intent(in) :: context,message
+      integer :: close_status
+      character(len=256) :: close_message
+      if(spool_build)then
+        write(error_unit,'(4a)')'ED2_CSR_DIRECT_METHOD spool ',trim(context),': ',trim(message)
+      else
+        write(error_unit,'(4a)')'ED2_CSR_DIRECT_BUILD ',trim(context),': ',trim(message)
+      end if
+      if(spool_open)then
+        close(spool_unit,status='delete',iostat=close_status,iomsg=close_message)
+        spool_open=.false.
+        if(close_status/=0)write(error_unit,'(2a)')'CSR scratch cleanup failed: ',trim(close_message)
+      end if
+      error stop 1
+    end subroutine fail_spool
+
+    subroutine write_spool_batch(first,last)
+      integer, intent(in) :: first,last
+      integer :: row,ib,j,occupied
+      integer(offset_int) :: batch_entries,base,position
+      base=csr_rowptr(first)
+      batch_entries=csr_rowptr(last+1)-base
+      if(batch_entries<1_offset_int.or.batch_entries>spool_capacity) &
+        call fail_spool('invalid scratch batch extent','')
+      spool_bytes=checked_offset_product(csr_rowptr(last+1)-1_offset_int,cache_record_bytes, &
+        'CSR spool disk bytes')
+      spool_end_position=checked_offset_add(spool_bytes,1_offset_int,'CSR spool terminal file position')
+      ! Prefix sums already fix disjoint destinations. Packing preserves each
+      ! generated row's full ordered records, including duplicate/zero terms.
+      !$omp parallel do private(ib,j,occupied,position)
+      do row=first,last
+        ib=row-first+1
+        occupied=int(csr_rowptr(row+1)-csr_rowptr(row),index_int)
+        position=csr_rowptr(row)-base+1_offset_int
+        do j=1,occupied
+          spool_target(position)=wk_loc(j,ib)
+          spool_coeff(position)=wk_ele(j,ib)
+          position=position+1_offset_int
+        end do
+      end do
+      !$omp end parallel do
+      ! One bulk operation per batch, with no row-wise files or I/O in workers.
+      write(spool_unit,iostat=io_status,iomsg=io_message) &
+        spool_target(1:batch_entries),spool_coeff(1:batch_entries)
+      call check_spool_io(io_status,'write failed',io_message)
+    end subroutine write_spool_batch
+
     subroutine fill_cache_batch(first,last,batch_max,direct_pass)
       integer, intent(in) :: first,last,direct_pass
       integer, intent(out) :: batch_max

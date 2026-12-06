@@ -131,9 +131,10 @@ the dimension of the cached matrix.
 
 ## Generic optional cache controls
 
-The following environment variables are available in the **official
-upstream `main` source as of 19 November 2026**. Do not assume an older
-tagged release or an existing executable includes them.
+The following environment variables describe this development source.
+The batch-size and scratch-storage options were added after the original
+cache controls. Check the source revision used to build an executable;
+do not assume an older tagged release includes every option below.
 
 | Environment variable | Effect | Conditions and tradeoff |
 | --- | --- | --- |
@@ -142,6 +143,7 @@ tagged release or an existing executable includes them.
 | `ED2_CSR_RELEASE_PADDED_CACHE=1` | Releases the original padded arrays **after** successful CSR construction | Requires complex CSR. Reduces long-lived cache payload; the old arrays cannot be read by external clients afterwards. Does **not** reduce the initial construction peak |
 | `ED2_CSR_DIRECT_BUILD=1` | Builds exact ordered complex CSR directly in **two physical row-generation passes**, using bounded staging batches rather than a complete padded matrix | Requires both CSR and release flags, and a full cache. Uses less simultaneous cache-array payload but computes each row twice; may be slower during initialization |
 | `ED2_CSR_DIRECT_BATCH_ROWS` | Sets the maximum staging batch size, integer 1 through 65536 (default 64) | Applies only with direct build. Larger batches can improve setup scaling but increase temporary memory; actual rows are capped at the reduced dimension |
+| `ED2_CSR_DIRECT_METHOD` | Selects `two_pass` (default) or `spool` | Read only with direct build. `spool` generates each physical row once and temporarily writes its records to an unnamed scratch file; final CSR arrays and H*x are unchanged. Requires scratch capacity and adds sequential I/O |
 
 The four Boolean flags are omitted/zero by default. In the iterative cache path
 (`ALG=1` or `ALG=2`), invalid values or incompatible prerequisites are rejected.
@@ -153,6 +155,18 @@ at 64 for memory compatibility with general inputs. With row capacity
 the additional staging payload is `20*W*min(D,batch_rows)` bytes.
 For a memory-qualified run, try `ED2_CSR_DIRECT_BATCH_ROWS=4096`; do not
 assume that this value fits every model.
+
+The optional `spool` method trades the second physical row-generation pass
+for a sequential scratch-file write and read. It uses two bounded staging
+buffers during generation, releases both, then allocates exact-sized final
+CSR arrays. Its cache-array bound is `max(8*(D+1)+2*S, C)`, where
+`S=20*W*min(D,batch_rows)` and `C=8*(D+1)+20*entries`.
+Scratch-file payload is `20*entries` bytes. These bounds exclude runtime
+I/O buffers, filesystem page cache, and allocator overhead; a RAM-backed
+temporary filesystem also consumes memory. See
+[single-generation CSR and scratch storage](../development/direct-complex-csr-spool.md)
+before selecting this method. No automatic fallback or performance claim
+is implied by enabling it.
 
 For memory-constrained, fully cached generic models, an example is:
 
