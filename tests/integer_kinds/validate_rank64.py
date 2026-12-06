@@ -160,6 +160,115 @@ def check_ranks(exe, out, nsites, number):
     return record
 
 
+def window_state(nsites, cap, high, offset, rank):
+    """Independent mixed-radix oracle for all states except one endpoint.
+
+    The colex order of padded sorted occupations equals increasing
+    mixed-radix integer order for a uniform local cap.
+    """
+    code = rank - offset
+    occupied = []
+    for site in range(1, nsites + 1):
+        code, digit = divmod(code, cap + 1)
+        occupied.extend([site] * digit)
+    require(code == 0 and len(occupied) <= high, 'Oracle state outside window')
+    return [0] * (high - len(occupied)) + occupied
+
+
+def window_rank(state, cap, offset):
+    return offset + sum((cap + 1) ** (site - 1) for site in state if site)
+
+
+def swap_word(state, word):
+    return sorted((2 if x == 1 else 1 if x == 2 else x) if word[0] else x
+                  for x in ((4 if y == 3 else 3 if y == 4 else y) if word[1] else y
+                            for y in state))
+
+
+def check_window(exe, out, nsites, cap, low, high, convention=None):
+    dimension = (cap + 1) ** nsites - 1
+    require(dimension == INT64_MAX, 'Window must exactly reach INT64_MAX')
+    require((low, high) in [(0, nsites * cap - 1), (1, nsites * cap)],
+            'Window must exclude precisely one endpoint')
+    offset = 1 if low == 0 else 0
+    queries = selected_ranks(dimension)
+    queries.extend(range(dimension - 64, dimension + 1))
+    queries.extend(range(1, 33))
+    missing = [0, -1, INT64_MAX - 65]
+    missing = [x for x in missing if x not in queries]
+    text = '{} {} {} {} {} {}\n{}\n{}\n'.format(nsites, low, high, cap,
+        len(queries), len(missing), ' '.join(map(str, queries)), ' '.join(map(str, missing)))
+    label = 'window_n{}_cap{}_{}_{}_{}'.format(nsites, cap, low, high, convention or 'identity')
+    extra = None if convention is None else {
+        'ED2_REPRESENTATIVE': convention, 'ED2_BASIS_KERNEL': 'ordered'}
+    log, record = run(exe, 'window-ranks' if convention is None else 'window-symmetry',
+        text, out / label, extra=extra)
+    require(scalar(log, 'RAW_COUNT') == INT64_MAX, 'Exact int64 limit was not accepted')
+    require(values(log, 'KIND_BITS') == [[64, 32, 32]], 'Unexpected integer widths')
+    states = values(log, 'STATE')
+    weights = values(log, 'WEIGHT_WORD')
+    canonicals = values(log, 'CANONICAL')
+    require(len(states) == len(queries), 'Missing endpoint states')
+    if convention is not None:
+        require(len(weights) == len(canonicals) == len(queries), 'Missing symmetry results')
+        if convention == 'colex':
+            require('ED2_BASIS_ORDER samples=256' in log, 'Near-limit ordered sampling was not exercised')
+    words = list(product(range(2), repeat=2))
+    for i, (query, row) in enumerate(zip(queries, states)):
+        expected = window_state(nsites, cap, high, offset, query)
+        require(row[:2] == [query, query] and row[3:] == expected,
+                'Near-limit rank/unrank differs from mixed-radix oracle')
+        require(window_rank(row[3:], cap, offset) == query, 'Independent window rank differs')
+        images = [swap_word(expected, word) for word in words] if convention else [expected]
+        canonical = min(images, key=(lambda x: x) if convention == 'lex' else (lambda x: x[::-1]))
+        rep = window_rank(canonical, cap, offset)
+        require(row[2] == rep, 'Wrong near-limit representative rank')
+        if convention:
+            key, weight, *ell = weights[i]
+            require(key == query and canonicals[i] == canonical, 'Wrong canonical occupation')
+            require(swap_word(expected, [x % 2 for x in ell[:2]]) == canonical,
+                    'Transporter word does not reproduce the canonical state')
+            expected_weight = 4 * images.count(expected) if expected == canonical else 0
+            require(weight == expected_weight, 'Wrong trivial-character normalization')
+    sorted_rows = values(log, 'SORT')
+    require(len(sorted_rows) == len(queries), 'Wrong sorter length')
+    require([r[0] for r in sorted_rows] == list(range(1, len(queries) + 1)), 'Wrong sorted positions')
+    sorted_keys = [r[1] for r in sorted_rows]
+    require(sorted_keys == sorted(queries), 'Endpoint keys not sorted correctly')
+    require(sorted(r[2] for r in sorted_rows) == list(range(1, len(queries) + 1)), 'Lost sort permutation')
+    require(all(r[1] == queries[r[2] - 1] for r in sorted_rows), 'Rank/order association lost')
+    found = values(log, 'FIND')
+    require(len(found) == len(queries), 'Missing findstate results')
+    for query, (key, position) in zip(queries, found):
+        require(key == query and 1 <= position <= len(queries) and sorted_keys[position - 1] == query,
+                'Endpoint rank lookup failed')
+    require(values(log, 'MISS') == [[key, -1] for key in missing], 'Absent key found')
+    if convention is None:
+        # Direct polynomial convolution, rather than ED2's sliding recurrence.
+        # Check all entries used for rank/unrank, not just the final raw count.
+        rows = values(log, 'TABLE')
+        require(len(rows) == (nsites + 1) * (high + 1), 'Missing counting-table entries')
+        seen = set()
+        poly = [1] + [0] * high
+        expected_tables = [poly]
+        for _ in range(nsites):
+            poly = [sum(poly[max(0, k - cap):k + 1]) for k in range(high + 1)]
+            expected_tables.append(poly)
+        width = high - low
+        for site, k, exact, cumulative in rows:
+            require(0 <= site <= nsites and 0 <= k <= high and (site, k) not in seen,
+                    'Invalid or duplicate count-table coordinates')
+            seen.add((site, k))
+            row = expected_tables[site]
+            require(exact == row[k] and cumulative == sum(row[max(0, k - width):k + 1]),
+                    'Count-table mismatch at prefix={}, occupation={}'.format(site, k))
+        record['count_table_entries'] = len(rows)
+    record.update(nsites=nsites, cap=cap, low=low, high=high,
+        raw_dimension=dimension, rank_queries=len(queries), max_tested_rank=max(queries),
+        convention=convention or 'identity', oracle='Python mixed-radix, polynomial convolution, explicit swaps')
+    return record
+
+
 def fixed_affine(perm, signs, translation, length):
     """Count solutions x = R*x+t on (Z/length Z)^3 by signed axis cycles."""
     seen = [False] * 3
@@ -296,7 +405,7 @@ def main():
     source = args.source.resolve()
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=True)
-    report = dict(status='running', ranks=[], guards=[], bases=[])
+    report = dict(status='running', ranks=[], guards=[], bases=[], exact_limit_windows=[])
     start = time.monotonic()
     try:
         compiler = shlex.split(args.fc)
@@ -326,14 +435,31 @@ def main():
             signed_overflow_traps=family == 'gnu' and '-ftrapv' in flags)
         require(result.returncode == 0, 'Compilation failed: ' + str(build / 'compile.log'))
         report['affine_fixed_point_checks'] = check_affine_fixed_point_oracle()
-        for nsites, number in [(8, 0), (8, 3), (512, 4), (4096, 3), (1000, 4), (67, 29), (66, 33)]:
+        for nsites, number in [(8, 0), (8, 3), (512, 4), (4096, 3), (1000, 4), (67, 29), (66, 33), (887, 8), (16175, 5)]:
             report['ranks'].append(check_ranks(exe, out, nsites, number))
+        for nsites, cap in [(63, 1), (21, 7)]:
+            for low, high in [(0, nsites * cap - 1), (1, nsites * cap)]:
+                for convention in [None, 'colex', 'lex']:
+                    report['exact_limit_windows'].append(
+                        check_window(exe, out, nsites, cap, low, high, convention))
         for value in [0, INT32_MAX]:
             log, record = run(exe, 'narrow', str(value) + '\n', out / 'narrow_ok_{}'.format(value))
             require(scalar(log, 'NARROW') == value, 'Valid checked narrowing changed its value')
             record['value'] = value
             report['guards'].append(record)
         failures = [
+            ('count_overflow_16176_5', 'count', '16176 5\n',
+             'Basis counting table exceeds the int64 range', None),
+            ('window_overflow_binary', 'window-count', '63 0 63 1\n',
+             'Basis counting table exceeds the int64 range', None),
+            ('window_overflow_octal', 'window-count', '21 0 147 7\n',
+             'Basis counting table exceeds the int64 range', None),
+            ('limit_identity_lex', 'window-basis', '63 1 63 1\n',
+             'Reduced identity basis dimension', {'ED2_REPRESENTATIVE': 'lex'}),
+            ('limit_two_swaps_stream', 'window-symmetry-basis', '63 1 63 1\n',
+             'Too many basis chunks', {'ED2_REPRESENTATIVE': 'colex', 'ED2_BASIS_ENGINE': 'stream'}),
+            ('limit_two_swaps_lex', 'window-symmetry-basis', '63 1 63 1\n',
+             'Too many lex chunks', {'ED2_REPRESENTATIVE': 'lex'}),
             ('count_overflow_67_30', 'count', '67 30\n', 'Basis counting table exceeds the int64 range', None),
             ('count_overflow_68_34', 'count', '68 34\n', 'Basis counting table exceeds the int64 range', None),
             ('index_overflow', 'narrow', str(INT32_MAX + 1) + '\n', 'outside the nonnegative 32-bit index range', None),
@@ -355,6 +481,9 @@ def main():
         print('PASS: {} raw-rank fixtures, {} rank queries, {} guard cases, {} reduced-basis cases'.format(
             len(report['ranks']), sum(row['rank_queries'] for row in report['ranks']),
             len(report['guards']), len(report['bases'])))
+        print('INT64_EXACT_LIMIT_PASS windows={} queries={} table_entries={} raw={}'.format(
+            len(report['exact_limit_windows']), sum(r['rank_queries'] for r in report['exact_limit_windows']),
+            sum(r.get('count_table_entries', 0) for r in report['exact_limit_windows']), INT64_MAX))
         if args.large:
             row = report['bases'][-1]
             print('Cubic L={}: raw={}, reduced={}, maxrank={}, SHA256={}'.format(row['length'],

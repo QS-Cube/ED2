@@ -4,12 +4,14 @@ program rank_driver
   use ed2_kinds, only: basis_int, index_int, checked_index
   use input_param
   use state_lists, only: get_cum_ltd_rep_combination, raw_basis_dimension, list_fly, inv_list, &
-    representative_SQ, checkstate_SQ, qsort_w_order, findstate, allocate_lists_omp_SQ
+    representative_SQ, checkstate_SQ, qsort_w_order, findstate, allocate_lists_omp_SQ, &
+    prepare_representative_convention, prepare_basis_prefilter, ltd_rep_combination, cum_ltd_rep_combination
   use omp_lib, only: omp_get_num_threads
   implicit none
   character(32) :: mode
   integer :: i, j, query_count, missing_count, position, unit, actual_team
-  integer :: ell(6), periods(6), momenta(6)
+  integer :: ell(6), periods(6), momenta(6), cap, k
+  logical :: window, with_symmetry
   integer(index_int) :: narrow, representative32
   integer(basis_int) :: rank, back, representative64, raw_count
   integer(int64) :: bits
@@ -19,9 +21,21 @@ program rank_driver
 
   call get_command_argument(1,mode)
   select case(trim(mode))
-  case('ranks')
-    read(*,*) NOS,NODmax,query_count,missing_count
-    call initialize_spin_half()
+  case('ranks','window-ranks','window-symmetry')
+    window=trim(mode)/='ranks'
+    with_symmetry=trim(mode)=='window-symmetry'
+    if(window)then
+      read(*,*) NOS,NODmin,NODmax,cap,query_count,missing_count
+      call initialize_window(cap)
+    else
+      read(*,*) NOS,NODmax,query_count,missing_count
+      call initialize_spin_half()
+    end if
+    if(with_symmetry)then
+      call set_two_swaps()
+      call prepare_representative_convention()
+      if(representative_convention=='colex-v1')call prepare_basis_prefilter()
+    end if
     allocate(queries(query_count),sorted(query_count),order(query_count),missing(missing_count))
     read(*,*) queries
     if(missing_count>0)read(*,*) missing
@@ -35,11 +49,17 @@ program rank_driver
       saved=occupation
       back=inv_list(occupation,NODmax)
       call representative_SQ(NODmax,representative64,ell,occupation)
-      if(any(occupation/=saved))error stop 'Identity changed an occupation'
-      if(any(ell/=1))error stop 'Identity returned a nonidentity word'
       call checkstate_SQ(rank,weight,NODmax,NODmin,0.0d0,0.0d0,0.0d0,0.0d0,0.0d0,0.0d0)
-      if(weight/=1.0d0)error stop 'Identity checkstate normalization is not one'
-      if(rank<=int(huge(narrow),basis_int))then
+      if(with_symmetry)then
+        if(weight/=dble(nint(weight)))error stop 'Nonintegral trivial-character normalization'
+        write(*,'(a,2(1x,i0),6(1x,i0))')'WEIGHT_WORD',rank,nint(weight),ell
+        write(*,'(a,*(1x,i0))')'CANONICAL',occupation
+      else
+        if(any(occupation/=saved))error stop 'Identity changed an occupation'
+        if(any(ell/=1))error stop 'Identity returned a nonidentity word'
+        if(weight/=1.0d0)error stop 'Identity checkstate normalization is not one'
+      end if
+      if(.not.with_symmetry.and.rank<=int(huge(narrow),basis_int))then
         narrow=checked_index(rank,'Small-rank wrapper test')
         occupation=list_fly(narrow,NODmax,NODmin,NOS)
         if(any(occupation/=saved))error stop 'int32 list_fly wrapper changed an occupation'
@@ -64,10 +84,26 @@ program rank_driver
       call findstate(missing(i),sorted,position,query_count)
       write(*,'(a,2(1x,i0))')'MISS',missing(i),position
     end do
+    if(window.and..not.with_symmetry)then
+      do k=0,NODmax
+        do j=0,NOS
+          write(*,'(a,4(1x,i0))')'TABLE',j,k,ltd_rep_combination(j,k),cum_ltd_rep_combination(j,k)
+        end do
+      end do
+    end if
   case('count')
     read(*,*) NOS,NODmax
     call initialize_spin_half()
     write(*,'(a,1x,i0)')'RAW_COUNT',raw_basis_dimension()
+  case('window-count','window-basis','window-symmetry-basis')
+    read(*,*) NOS,NODmin,NODmax,cap
+    call initialize_window(cap)
+    write(*,'(a,1x,i0)')'RAW_COUNT',raw_basis_dimension()
+    if(trim(mode)/='window-count')then
+      if(trim(mode)=='window-symmetry-basis')call set_two_swaps()
+      call allocate_lists_omp_SQ()
+      write(*,'(a,1x,i0)')'BASIS_COUNT',THS
+    end if
   case('narrow')
     read(*,*) rank
     narrow=checked_index(rank,'Integer regression narrowing')
@@ -142,10 +178,15 @@ contains
 
   subroutine initialize_spin_half()
     NODmin=NODmax
+    call initialize_window(1)
+  end subroutine initialize_spin_half
+
+  subroutine initialize_window(local_cap)
+    integer,intent(in) :: local_cap
     THS=0
     allocate(local_NODmax(NOS),local_spin(NOS))
-    local_NODmax=1
-    local_spin=0.5d0
+    local_NODmax=local_cap
+    local_spin=0.5d0*dble(local_cap)
     call allocate_shifts()
     do j=0,NOS
       shift_1(j)=j;shift_2(j)=j;shift_3(j)=j
@@ -155,5 +196,12 @@ contains
     M1=0;M2=0;M3=0;M4=0;M5=0;M6=0
     rk1=0;rk2=0;rk3=0;rk4=0;rk5=0;rk6=0
     call get_cum_ltd_rep_combination(NOS,NODmax,NODmin,local_NODmax)
-  end subroutine initialize_spin_half
+  end subroutine initialize_window
+
+  subroutine set_two_swaps()
+    if(NOS<4)error stop 'Two-swap test requires four sites'
+    shift_1(1)=2;shift_1(2)=1
+    shift_2(3)=4;shift_2(4)=3
+    L1=2;L2=2
+  end subroutine set_two_swaps
 end program rank_driver

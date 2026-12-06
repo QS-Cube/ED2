@@ -109,7 +109,7 @@ python3 -B tests/integer_kinds/validate_cache_bounds.py \
   --fc gfortran --out /tmp/ed2-cache-bounds
 ```
 
-The compact rank gate checks 291 selected coordinates against independent
+The compact rank gate checks selected coordinates against independent
 Python integer combinadics, including boundaries at `2^31`, `2^32`, `2^53`
 and `2^62`. It includes `C(67,29) = 7886597962249166160` and
 `C(66,33) = 7219428434016265740`, and tests explicit rejection when counts
@@ -117,6 +117,22 @@ or reduced indices do not fit. GNU runs enable bounds and integer-overflow
 checks. The script selects corresponding Intel flags when invoked with
 `--fc ifx`; the other two scripts accept `--flags` for compiler-specific
 checking options.
+
+The gate also tests fixed sectors C(887,8) and C(16175,5), the latter at
+99.9728% of INT64_MAX, and rejects C(16176,5). Exact-limit tests use 63
+spin-half sites or 21 spin-7/2 sites, with occupation windows excluding
+only the vacuum or only the fully occupied state. Their raw dimension is
+exactly 2^63-1. The test compares all relevant count-table entries with
+independent Python polynomial convolution, rank/unrank with mixed-radix
+integers, and both colex and lex representatives/transporters/weights
+with explicit two-swap group enumeration. It includes dense sampling of
+the last 65 labels, repeated keys, sorted lookup and the ordered colex
+prefilter's 256 near-limit sampling positions. Full windows containing
+2^63 states must reject with the production overflow diagnostic.
+Identity lex and two-swap lex/stream basis construction must reject
+oversized reduced dimensions or chunk counts before allocation of a
+prohibitively large basis. This deliberately does not attempt a full
+eigensolve or exhaustive near-limit enumeration.
 
 The optional cubic test constructs the actual lex basis for three spin flips,
 zero momentum, and the trivial full cubic point-group sector:
