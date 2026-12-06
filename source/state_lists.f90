@@ -1,5 +1,6 @@
 module state_lists
   use iso_fortran_env, only: int64
+  use ed2_kinds, only: index_int, checked_index
   use lex_symmetry, only: lex_prepare, lex_reset, lex_ready, lex_orbit_min, lex_canonical, lex_weight, &
     lex_group_order, lex_word_count, lex_table_bytes, lex_setup_seconds
   implicit none
@@ -22,7 +23,7 @@ module state_lists
   integer, allocatable, private, save :: basis_lowest_occupation(:)
   type, private :: basis_chunk_store
     integer :: count = 0
-    integer, allocatable :: rank(:)
+    integer(int64), allocatable :: rank(:)
     real(8), allocatable :: weight(:)
   end type basis_chunk_store
   ! Prefix lower bounds for the ORIGINAL ordered six-generator word list.
@@ -43,7 +44,37 @@ module state_lists
   ! Representative convention is selected once on the serial setup path.
   logical, private, save :: basis_lex_enabled = .false.
   private :: allocate_lists_omp_SQ_lex, lex_candidate_tables, lex_candidate_unrank, lex_candidate_next
+  private :: checked_basis_sum
+  private :: list_fly_32, list_fly_64, checkstate_SQ_32, checkstate_SQ_64
+  private :: representative_SQ_32, representative_SQ_64
+  interface list_fly
+    module procedure list_fly_32,list_fly_64
+  end interface
+  interface checkstate_SQ
+    module procedure checkstate_SQ_32,checkstate_SQ_64
+  end interface
+  interface representative_SQ
+    module procedure representative_SQ_32,representative_SQ_64
+  end interface
 contains
+
+  integer(int64) function raw_basis_dimension() result(dimension)
+    use input_param, only: NOS,NODmax
+    if(.not.allocated(cum_ltd_rep_combination)) &
+      error stop 'Raw basis dimension requires initialized counting tables'
+    if(NOS<0.or.NODmax<0)error stop 'Invalid raw basis dimension coordinates'
+    if(NOS>ubound(cum_ltd_rep_combination,1).or.NODmax>ubound(cum_ltd_rep_combination,2)) &
+      error stop 'Raw basis dimension lies outside the counting tables'
+    dimension=cum_ltd_rep_combination(NOS,NODmax)
+    if(dimension<0_int64)error stop 'Raw basis dimension must be nonnegative'
+  end function raw_basis_dimension
+
+  integer(int64) function checked_basis_sum(left,right) result(total)
+    integer(int64), intent(in) :: left,right
+    if(left<0_int64.or.right<0_int64)error stop 'Negative basis count in combinatorial recurrence'
+    if(left>huge(left)-right)error stop 'Basis counting table exceeds the int64 range'
+    total=left+right
+  end function checked_basis_sum
 
   subroutine prepare_representative_convention()
     use input_param, only: NOS,L1,L2,L3,L4,L5,L6,M1,M2,M3,M4,M5,M6, &
@@ -313,7 +344,8 @@ contains
     use input_param, only: L1,L2,L3,L4,L5,L6,shift_1,shift_2,shift_3,shift_4,shift_5,shift_6
     integer,intent(in)::NODmax
     integer,intent(inout)::n(NODmax)
-    integer,intent(out)::t,ell(6)
+    integer(int64),intent(out)::t
+    integer,intent(out)::ell(6)
     integer::nd(NODmax),image(NODmax),i1,i2,i3,i4,i5,i6,low,high,mid,p,w,bit,j,l,largest,q(6)
     integer(int64)::mask(symmetry_chunks),remaining
     logical::exists
@@ -642,18 +674,24 @@ contains
   end subroutine extend_basis_images
 
   subroutine order_basis_images()
-    use input_param, only: NOS,NODmax,NODmin,THS
+    use input_param, only: NOS,NODmax,NODmin
     integer, parameter :: sample_limit=256
-    integer :: samples, sample, rank, column, pick, best, score, best_score, keep
+    integer :: samples, sample, column, pick, best, score, best_score, keep
+    integer(int64) :: rank,raw_dimension,span,denominator,position
     integer :: order(48)
     integer :: n(NODmax), work(NODmax)
     logical :: rejected(sample_limit,48), uncovered(sample_limit), used(48)
     integer, allocatable :: reordered(:,:)
-    if(basis_inverse_count<2.or.THS<4096)return
-    samples = min(sample_limit,THS)
+    raw_dimension=raw_basis_dimension()
+    if(basis_inverse_count<2.or.raw_dimension<4096_int64)return
+    samples=int(min(int(sample_limit,int64),raw_dimension))
+    span=raw_dimension-1_int64
+    denominator=int(samples-1,int64)
     rejected = .false.
     do sample = 1, samples
-      rank = 1 + int(int(THS-1,int64)*int(sample-1,int64)/int(samples-1,int64))
+      position=int(sample-1,int64)
+      ! Split the product so a valid int64 rank cannot overflow while sampling.
+      rank=1_int64+(span/denominator)*position+(mod(span,denominator)*position)/denominator
       n = list_fly(rank,NODmax,NODmin,NOS)
       do column = 1, basis_inverse_count
         rejected(sample,column) = image_is_smaller(n,work,NODmax,basis_inverse(:,column))
@@ -693,28 +731,28 @@ contains
     integer :: i, j, dN
     dN = NODmax-NODmin
     call get_ltd_rep_combination(NOS,NODmax,m)
-    allocate(cum_ltd_rep_combination(0:NOS+1,0:NODmax+1))
+    allocate(cum_ltd_rep_combination(0:NOS+1,0:NODmax))
     cum_ltd_rep_combination(:,:) = 0
     if(NODmin == 0)then
       j = 0
       cum_ltd_rep_combination(:,j) = 1
-      do j = 1, NODmax+1
+      do j = 1, NODmax
         do i = 0, NOS+1
-          cum_ltd_rep_combination(i,j) = cum_ltd_rep_combination(i,j-1) + ltd_rep_combination(i,j)
+          cum_ltd_rep_combination(i,j) = checked_basis_sum(cum_ltd_rep_combination(i,j-1),ltd_rep_combination(i,j))
         end do
       end do
     else
       j = 0
       cum_ltd_rep_combination(:,j) = 1
-      do j = 1, NODmax+1
+      do j = 1, NODmax
         if(j <= dN)then
           do i = 0, NOS+1
-            cum_ltd_rep_combination(i,j) = cum_ltd_rep_combination(i,j-1) + ltd_rep_combination(i,j)
+            cum_ltd_rep_combination(i,j) = checked_basis_sum(cum_ltd_rep_combination(i,j-1),ltd_rep_combination(i,j))
           end do
         else
           do i = 0, NOS+1
-            cum_ltd_rep_combination(i,j) = cum_ltd_rep_combination(i,j-1) + ltd_rep_combination(i,j) - &
-              ltd_rep_combination(i,j-dN-1)
+            cum_ltd_rep_combination(i,j) = checked_basis_sum( &
+              cum_ltd_rep_combination(i,j-1)-ltd_rep_combination(i,j-dN-1),ltd_rep_combination(i,j))
           end do
         end if
       end do      
@@ -726,31 +764,40 @@ contains
     integer, intent(in) :: NOS, NODmax, m(NOS)
     integer :: i, j
     integer(int64), allocatable :: dp(:,:)
-    allocate(ltd_rep_combination(0:NOS+1,0:NODmax+1))
-    allocate(dp(0:NODmax+1,0:NOS+1))
+    allocate(ltd_rep_combination(0:NOS+1,0:NODmax))
+    allocate(dp(0:NODmax,0:NOS+1))
     dp(:,:) = 0
     dp(0,:) = 1
     do i = 1, NOS
-      do j = 1, NODmax+1
+      do j = 1, NODmax
         if(j-1-m(i) >= 0)then
-          dp(j,i) = dp(j-1,i) + dp(j,i-1) - dp(j-1-m(i),i-1)
+          dp(j,i) = checked_basis_sum(dp(j-1,i)-dp(j-1-m(i),i-1),dp(j,i-1))
         else
-          dp(j,i) = dp(j-1,i) + dp(j,i-1)
+          dp(j,i) = checked_basis_sum(dp(j-1,i),dp(j,i-1))
         end if
       end do
     end do
     ltd_rep_combination = transpose(dp)
   end subroutine get_ltd_rep_combination
 
-  subroutine checkstate_SQ(s,ro,NODmax,NODmin,pk1,pk2,pk3,pk4,pk5,pk6)
+  subroutine checkstate_SQ_32(s,ro,NODmax,NODmin,pk1,pk2,pk3,pk4,pk5,pk6)
+    integer(index_int), intent(in) :: s
+    integer, intent(in) :: NODmax,NODmin
+    real(8), intent(out) :: ro
+    real(8), intent(in) :: pk1,pk2,pk3,pk4,pk5,pk6
+    call checkstate_SQ_64(int(s,int64),ro,NODmax,NODmin,pk1,pk2,pk3,pk4,pk5,pk6)
+  end subroutine checkstate_SQ_32
+
+  subroutine checkstate_SQ_64(s,ro,NODmax,NODmin,pk1,pk2,pk3,pk4,pk5,pk6)
     use input_param, only: NOS
-    integer, intent(in) :: s,NODmax,NODmin
+    integer(int64), intent(in) :: s
+    integer, intent(in) :: NODmax,NODmin
     real(8), intent(in) :: pk1,pk2,pk3,pk4,pk5,pk6
     real(8), intent(out) :: ro
     integer :: n(NODmax), np(NODmax)
     n = list_fly(s,NODmax,NODmin,NOS)
     call checkstate_occupation_SQ(n,np,ro,NODmax,pk1,pk2,pk3,pk4,pk5,pk6)
-  end subroutine checkstate_SQ
+  end subroutine checkstate_SQ_64
 
   subroutine checkstate_occupation_SQ(n,np,ro,NODmax,pk1,pk2,pk3,pk4,pk5,pk6) 
     use input_param, only: L1,L2,L3,L4,L5,L6,NOS,shift_1,shift_2,shift_3,shift_4,shift_5,shift_6
@@ -889,24 +936,24 @@ contains
     end do
   end subroutine insertion_sort
 
-  integer function inv_list(ni,NODmax) 
+  integer(int64) function inv_list(ni,NODmax)
     integer, intent(in) :: NODmax
     integer, intent(in) :: ni(NODmax)     
     integer :: i, j
     do i = 1, NODmax
       if(ni(i)>0) exit
     end do
-    inv_list = 1
+    inv_list = 1_int64
     if(i < NODmax+1) then
       do j = i, NODmax
-        inv_list = inv_list + cum_ltd_rep_combination(ni(j)-1,j)
+        inv_list = checked_basis_sum(inv_list,cum_ltd_rep_combination(ni(j)-1,j))
       end do
     end if
   end function inv_list
 
   recursive subroutine qsort_w_order(a, o, first, last) 
-    integer :: a(*), o(*), first, last
-    integer :: x, t8, i, j
+    integer(int64) :: a(*),x,t8
+    integer :: o(*),first,last,i,j
     integer :: t
     x = a( first + (last-first) / 2 )
     i = first
@@ -959,27 +1006,32 @@ contains
       L1,L2,L3,L4,L5,L6
     use omp_lib
     use iso_fortran_env, only: int64
-    integer :: dim, a, i, j, period, new_capacity, alloc_status
-    integer(int64) :: estimated_capacity
+    integer :: dim,a,j,period,new_capacity,alloc_status
+    integer(int64) :: estimated_capacity,raw_dimension,max_representatives,i
     real(8) :: r
     integer :: num = 1
     real(8), allocatable :: tmp_list_r(:)
     integer, allocatable :: order(:)
     real(8), allocatable :: tmp_list_r_pre(:)
-    integer, allocatable :: list_s_pre(:)
-    integer, allocatable :: grown_s(:)
+    integer(int64), allocatable :: list_s_pre(:),grown_s(:)
     real(8), allocatable :: grown_r(:)
+    raw_dimension=raw_basis_dimension()
+    max_representatives=int(huge(0_index_int),int64)
     call prepare_basis_prefilter()
     num = omp_get_max_threads()
     write(*,*) "********************"
     write(*,*) "max_threads", num
     write(*,*) "********************"
     !
-    if(THS<1)error stop 'Representative construction requires a nonempty space'
+    if(raw_dimension<1_int64)error stop 'Representative construction requires a nonempty space'
     ! The group-size estimate is only an initial capacity: stabilizers and
     ! dependent generators can leave many more representatives than it predicts.
     ! Divide sequentially in int64 to avoid overflowing an intermediate product.
-    estimated_capacity=2_int64*int(THS,int64)
+    if(raw_dimension>huge(raw_dimension)/2_int64)then
+      estimated_capacity=huge(raw_dimension)
+    else
+      estimated_capacity=2_int64*raw_dimension
+    end if
     do j=1,6
       select case(j)
       case(1); period=L1
@@ -992,7 +1044,8 @@ contains
       if(period<1)error stop 'Symmetry periods must be positive'
       estimated_capacity=estimated_capacity/int(period,int64)
     end do
-    dim=int(min(int(THS,int64),max(estimated_capacity,10000_int64)))
+    dim=checked_index(min(raw_dimension,max_representatives,max(estimated_capacity,10000_int64)), &
+      'Initial representative capacity')
     allocate(list_s_pre(dim),tmp_list_r_pre(dim),stat=alloc_status)
     if(alloc_status/=0)error stop 'Representative workspace allocation failed'
     write(*,'(" ### Count # of representative states. ")')
@@ -1000,15 +1053,17 @@ contains
     !$omp parallel
     !$omp do private(j,i,r)
     do j = 1, num
-      do i = j, THS, num
+      i=int(j,int64)
+      do while(i<=raw_dimension)
         call checkstate_SQ(i,r,NODmax,NODmin,rk1,rk2,rk3,rk4,rk5,rk6)
         if(r>1.0d-15) then
           !$omp critical
           ! All accesses to these temporary arrays occur under this lock;
           ! readers below run only after the parallel-region barrier.
           if(a==dim)then
-            new_capacity=int(min(int(THS,int64),2_int64*int(dim,int64)))
-            if(new_capacity<=dim)error stop 'Representative count exceeds the input space'
+            new_capacity=checked_index(min(raw_dimension,max_representatives,2_int64*int(dim,int64)), &
+              'Representative capacity')
+            if(new_capacity<=dim)error stop 'Reduced basis exceeds the supported LP64 index range'
             allocate(grown_s(new_capacity),grown_r(new_capacity),stat=alloc_status)
             if(alloc_status/=0)error stop 'Representative workspace growth failed'
             grown_s(1:a)=list_s_pre(1:a)
@@ -1022,6 +1077,9 @@ contains
           tmp_list_r_pre(a) = r
           !$omp end critical
         end if
+        ! Do not increment an int64 ordinal beyond its representable range.
+        if(raw_dimension-i<int(num,int64))exit
+        i=i+int(num,int64)
       end do
     end do
     !$omp end do
@@ -1081,7 +1139,7 @@ contains
     write(*,'(" ### Store reordered lists. ")')
     !$omp parallel do
     do i = 1, THS
-      order(i) = i
+      order(i) = int(i,index_int)
     end do
     call qsort_w_order(list_s, order, 1, THS)
     !$omp parallel do
@@ -1153,22 +1211,23 @@ contains
   subroutine allocate_lists_omp_SQ_stream
     use input_param, only: NODmax,NODmin,rk1,rk2,rk3,rk4,rk5,rk6,THS,NOS,list_s,list_r
     use omp_lib
-    integer :: raw_dimension,chunk_size,nchunks,c,first,last,i,k,used,capacity,new_capacity
+    integer :: chunk_size,nchunks,c,k,used,capacity,new_capacity
     integer :: option_status,read_status,allocation_status,a
-    integer(int64) :: total
-    integer, allocatable :: n(:),np(:),buffer_rank(:),grown_rank(:),offset(:)
+    integer(int64) :: total,raw_dimension,first,last,i,requested_chunks
+    integer, allocatable :: n(:),np(:),offset(:)
+    integer(int64), allocatable :: buffer_rank(:),grown_rank(:)
     real(8), allocatable :: buffer_weight(:),grown_weight(:)
     real(8) :: weight
     logical :: advanced
     character(len=32) :: option
     type(basis_chunk_store), allocatable :: chunks(:)
-    if(THS<1)error stop 'Representative construction requires a nonempty space'
-    raw_dimension=THS
+    raw_dimension=raw_basis_dimension()
+    if(raw_dimension<1_int64)error stop 'Representative construction requires a nonempty space'
     ! At most 16384 candidates per chunk, with several chunks per requested
     ! worker for smaller spaces. The worksharing loop remains correct when
     ! the actual OpenMP team is smaller than omp_get_max_threads().
     total=max(1_int64,8_int64*int(omp_get_max_threads(),int64))
-    chunk_size=int(min(16384_int64,max(1_int64,(int(raw_dimension,int64)+total-1_int64)/total)))
+    chunk_size=int(min(16384_int64,1_int64+(raw_dimension-1_int64)/total))
     call get_environment_variable('ED2_BASIS_CHUNK',option,status=option_status)
     if(option_status==0)then
       read(option,*,iostat=read_status)chunk_size
@@ -1177,11 +1236,12 @@ contains
       error stop 'Cannot read ED2_BASIS_CHUNK'
     end if
     if(chunk_size<1)error stop 'ED2_BASIS_CHUNK must be a positive integer'
-    chunk_size=min(chunk_size,raw_dimension)
-    nchunks=1+(raw_dimension-1)/chunk_size
+    chunk_size=int(min(int(chunk_size,int64),raw_dimension))
+    requested_chunks=1_int64+(raw_dimension-1_int64)/int(chunk_size,int64)
     ! A tiny explicit chunk in a huge raw space would otherwise allocate an
     ! excessive number of allocatable-array descriptors before any work starts.
-    if(nchunks>1048576)error stop 'Too many basis chunks: increase ED2_BASIS_CHUNK'
+    if(requested_chunks>1048576_int64)error stop 'Too many basis chunks: increase ED2_BASIS_CHUNK'
+    nchunks=int(requested_chunks)
     call prepare_basis_prefilter()
     call prepare_basis_streaming()
     write(*,'(a,i0,a,i0)') 'ED2_BASIS_ENGINE mode=stream chunk=',chunk_size,' chunks=',nchunks
@@ -1195,8 +1255,8 @@ contains
     if(allocation_status/=0)error stop 'Basis thread workspace allocation failed'
     !$omp do schedule(dynamic,1)
     do c=1,nchunks
-      first=(c-1)*chunk_size+1
-      last=int(min(int(raw_dimension,int64),int(first,int64)+int(chunk_size,int64)-1_int64))
+      first=int(c-1,int64)*int(chunk_size,int64)+1_int64
+      last=first+min(int(chunk_size-1,int64),raw_dimension-first)
       n=list_fly(first,NODmax,NODmin,NOS)
       used=0
       do i=first,last
@@ -1236,12 +1296,12 @@ contains
     total=0_int64
     offset(0)=0
     do c=1,nchunks
-      total=total+int(chunks(c)%count,int64)
-      if(total>int(raw_dimension,int64))error stop 'Representative count exceeds the raw basis'
-      offset(c)=int(total)
+      total=checked_basis_sum(total,int(chunks(c)%count,int64))
+      if(total>raw_dimension)error stop 'Representative count exceeds the raw basis'
+      offset(c)=checked_index(total,'Reduced basis offset')
     end do
     if(total==0_int64)error stop 'THS = 0: the requested symmetry sector is empty'
-    a=int(total)
+    a=checked_index(total,'Reduced basis dimension')
     allocate(list_s(a),list_r(a),stat=allocation_status)
     if(allocation_status/=0)error stop 'Representative basis allocation failed'
     ! Chunks are disjoint increasing rank intervals. Within each chunk the
@@ -1282,7 +1342,11 @@ contains
       do k=0,number
         count=0_int64
         do q=0,min(caps(s),k)
-          count=min(limit,count+dp(s-1,k-q))
+          if(dp(s-1,k-q)>=limit-count)then
+            count=limit
+            exit
+          end if
+          count=count+dp(s-1,k-q)
         end do
         dp(s,k)=count
       end do
@@ -1303,12 +1367,12 @@ contains
   end subroutine lex_candidate_tables
 
   subroutine lex_candidate_unrank(ordinal,caps,number,dp,n)
-    integer, intent(in) :: ordinal,caps(0:),number
-    integer(int64), intent(in) :: dp(-1:,0:)
+    integer, intent(in) :: caps(0:),number
+    integer(int64), intent(in) :: ordinal,dp(-1:,0:)
     integer, intent(out) :: n(number)
     integer :: s,k,q,last
     integer(int64) :: rest,block
-    rest=int(ordinal,int64)
+    rest=ordinal
     k=number
     do s=ubound(caps,1),0,-1
       do q=0,min(caps(s),k)
@@ -1352,22 +1416,25 @@ contains
   subroutine allocate_lists_omp_SQ_lex()
     use input_param, only: NOS,NODmin,NODmax,local_NODmax,THS,list_s,list_r
     use omp_lib
-    integer :: raw_dimension,anchor,site,number,candidate_dimension,chunk_size,nchunks
-    integer :: c,first,last,i,k,used,capacity,new_capacity,allocation_status,option_status,read_status
-    integer :: total_used,total_capacity,new_total_capacity,added,insert_position
+    integer :: anchor,site,number,chunk_size,nchunks
+    integer :: c,k,used,capacity,new_capacity,allocation_status,option_status,read_status
+    integer :: total_used,total_capacity,new_total_capacity,new_total_used,added,insert_position
     integer(int64) :: count,candidate_count,requested_chunks,limit
+    integer(int64) :: raw_dimension,candidate_dimension,first,last,i,total_count
     integer(int64), allocatable :: dp(:,:)
     integer, allocatable :: caps(:),next_site(:),lowest(:),offset(:)
-    integer, allocatable :: n(:),remaining(:),buffer_rank(:),grown_rank(:),all_rank(:),order(:)
+    integer, allocatable :: n(:),remaining(:),order(:)
+    integer(int64), allocatable :: buffer_rank(:),grown_rank(:),all_rank(:)
     real(8), allocatable :: buffer_weight(:),grown_weight(:),all_weight(:)
     real(8) :: weight,start_seconds
     logical :: advanced,explicit_chunk
     character(len=32) :: option
     type(basis_chunk_store), allocatable :: chunks(:)
     if(.not.lex_ready)error stop 'Lex representative engine has not been prepared'
-    if(THS<1)error stop 'Representative construction requires a nonempty space'
-    raw_dimension=THS
-    limit=int(raw_dimension,int64)+1_int64
+    raw_dimension=raw_basis_dimension()
+    if(raw_dimension<1_int64)error stop 'Representative construction requires a nonempty space'
+    limit=raw_dimension
+    if(limit<huge(limit))limit=limit+1_int64
     number=max(0,NODmax-1)
     start_seconds=omp_get_wtime()
     total_used=0
@@ -1387,7 +1454,8 @@ contains
       ! The certificate proves every supplied word acts as identity with
       ! trivial character. Every raw state is its own lex representative,
       ! and sqrt(d^2 |G| |G_state|) is exactly the input word count.
-      allocate(list_s(raw_dimension),list_r(raw_dimension),stat=allocation_status)
+      THS=checked_index(raw_dimension,'Reduced identity basis dimension')
+      allocate(list_s(THS),list_r(THS),stat=allocation_status)
       if(allocation_status/=0)error stop 'Lex identity basis allocation failed'
       !$omp parallel do if(raw_dimension>4096) private(i)
       do i=1,raw_dimension
@@ -1433,23 +1501,24 @@ contains
       caps(anchor)=caps(anchor)-1
       call lex_candidate_tables(caps,number,limit,dp,next_site,lowest)
       count=dp(NOS,number)
-      if(count>int(raw_dimension,int64))error stop 'Lex anchor class exceeds the raw dimension'
+      if(count>raw_dimension)error stop 'Lex anchor class exceeds the raw dimension'
       if(count==0_int64)then
         deallocate(dp,next_site,lowest)
         cycle
       end if
-      candidate_dimension=int(count)
+      candidate_dimension=count
+      if(count>raw_dimension-candidate_count)error stop 'Lex anchor classes overlap or exceed the raw dimension'
       candidate_count=candidate_count+count
-      if(candidate_count>int(raw_dimension,int64))error stop 'Lex anchor classes overlap or exceed the raw dimension'
       if(.not.explicit_chunk)then
         requested_chunks=max(1_int64,8_int64*int(omp_get_max_threads(),int64))
-        chunk_size=int(min(16384_int64,max(1_int64,(count+requested_chunks-1_int64)/requested_chunks)))
+        chunk_size=int(min(16384_int64,1_int64+(count-1_int64)/requested_chunks))
       else
         read(option,*,iostat=read_status)chunk_size
       end if
-      chunk_size=min(chunk_size,candidate_dimension)
-      nchunks=1+(candidate_dimension-1)/chunk_size
-      if(nchunks>1048576)error stop 'Too many lex chunks: increase ED2_BASIS_CHUNK'
+      chunk_size=int(min(int(chunk_size,int64),candidate_dimension))
+      requested_chunks=1_int64+(candidate_dimension-1_int64)/int(chunk_size,int64)
+      if(requested_chunks>1048576_int64)error stop 'Too many lex chunks: increase ED2_BASIS_CHUNK'
+      nchunks=int(requested_chunks)
       allocate(chunks(nchunks),offset(0:nchunks),stat=allocation_status)
       if(allocation_status/=0)error stop 'Lex candidate chunk allocation failed'
       !$omp parallel if(candidate_dimension>512) private(n,remaining,buffer_rank,buffer_weight,grown_rank,grown_weight, &
@@ -1459,8 +1528,8 @@ contains
       if(allocation_status/=0)error stop 'Lex candidate thread workspace allocation failed'
       !$omp do schedule(dynamic,1)
       do c=1,nchunks
-        first=(c-1)*chunk_size+1
-        last=int(min(int(candidate_dimension,int64),int(first,int64)+int(chunk_size,int64)-1_int64))
+        first=int(c-1,int64)*int(chunk_size,int64)+1_int64
+        last=first+min(int(chunk_size-1,int64),candidate_dimension-first)
         call lex_candidate_unrank(first,caps,number,dp,remaining)
         used=0
         do i=first,last
@@ -1508,16 +1577,17 @@ contains
       offset(0)=0
       count=0_int64
       do c=1,nchunks
-        count=count+int(chunks(c)%count,int64)
-        if(count>int(candidate_dimension,int64))error stop 'Lex retained class exceeds candidate count'
-        offset(c)=int(count)
+        count=checked_basis_sum(count,int(chunks(c)%count,int64))
+        if(count>candidate_dimension)error stop 'Lex retained class exceeds candidate count'
+        offset(c)=checked_index(count,'Reduced lex basis offset')
       end do
-      if(count+int(total_used,int64)>int(raw_dimension,int64)) &
-        error stop 'Lex representative basis exceeds the raw dimension'
-      added=int(count)
-      if(added+total_used>total_capacity)then
-        new_total_capacity=int(min(int(raw_dimension,int64), &
-          max(int(added+total_used,int64),max(16_int64,2_int64*int(total_capacity,int64)))))
+      total_count=checked_basis_sum(count,int(total_used,int64))
+      if(total_count>raw_dimension)error stop 'Lex representative basis exceeds the raw dimension'
+      added=checked_index(count,'Retained lex class dimension')
+      new_total_used=checked_index(total_count,'Reduced lex basis dimension')
+      if(new_total_used>total_capacity)then
+        new_total_capacity=checked_index(min(raw_dimension,int(huge(0_index_int),int64), &
+          max(total_count,max(16_int64,2_int64*int(total_capacity,int64)))), 'Reduced lex basis capacity')
         allocate(grown_rank(new_total_capacity),grown_weight(new_total_capacity),stat=allocation_status)
         if(allocation_status/=0)error stop 'Lex representative storage growth failed'
         grown_rank(1:total_used)=all_rank(1:total_used)
@@ -1533,7 +1603,7 @@ contains
         all_weight(total_used+offset(c-1)+1:total_used+offset(c))=chunks(c)%weight
       end do
       !$omp end parallel do
-      total_used=total_used+added
+      total_used=new_total_used
       deallocate(chunks,offset,dp,next_site,lowest)
     end do
     end if
@@ -1542,7 +1612,7 @@ contains
     if(allocation_status/=0)error stop 'Lex final basis allocation failed'
     list_s=all_rank(1:total_used)
     do i=1,total_used
-      order(i)=i
+      order(i)=int(i,index_int)
     end do
     if(total_used>1)call qsort_w_order(list_s,order,1,total_used)
     do i=1,total_used
@@ -1560,9 +1630,17 @@ contains
     deallocate(all_rank,all_weight,order,caps)
   end subroutine allocate_lists_omp_SQ_lex
 
-  function list_fly(t,NODmax,NODmin,NOS) result(ni) 
-    integer, intent(in) :: t, NODmax, NODmin, NOS
-    integer :: s
+  function list_fly_32(t,NODmax,NODmin,NOS) result(ni)
+    integer(index_int), intent(in) :: t
+    integer, intent(in) :: NODmax,NODmin,NOS
+    integer :: ni(NODmax)
+    ni=list_fly_64(int(t,int64),NODmax,NODmin,NOS)
+  end function list_fly_32
+
+  function list_fly_64(t,NODmax,NODmin,NOS) result(ni)
+    integer(int64), intent(in) :: t
+    integer, intent(in) :: NODmax,NODmin,NOS
+    integer(int64) :: s
     integer :: i, j, b, j0
     integer :: ni(NODmax) 
     s = t
@@ -1578,12 +1656,12 @@ contains
        ni(i) = j0
        s = s - cum_ltd_rep_combination(j-1,i)
     end do
-  end function list_fly
+  end function list_fly_64
   !
   subroutine binary_search(s,list_s,ls,le,b,bmin)
     integer, intent(out) :: b, bmin
-    integer, intent(in) :: s,ls,le
-    integer, intent(in) :: list_s(ls:le)
+    integer, intent(in) :: ls,le
+    integer(int64), intent(in) :: s,list_s(ls:le)
     integer :: bmax
     bmin = ls; bmax = le
     do
@@ -1603,11 +1681,11 @@ contains
     end do
   end subroutine binary_search
 
-  ! Count-table search; representative indices remain default INTEGER.
+  ! Rank/count keys are int64; the returned site positions are compact indices.
   subroutine binary_search_count64(s,list_s,ls,le,b,bmin)
     integer, intent(out) :: b, bmin
-    integer, intent(in) :: s,ls,le
-    integer(int64), intent(in) :: list_s(ls:le)
+    integer, intent(in) :: ls,le
+    integer(int64), intent(in) :: s,list_s(ls:le)
     integer :: bmax
     ! Cumulative counts can have plateaus, e.g. at zero-capacity sites.
     ! Unranking requires the FIRST index with count >= s.
@@ -1717,7 +1795,8 @@ contains
 
   subroutine findstate(s,list_s,b,m) 
     integer, intent(out) :: b
-    integer, intent(in) :: s, m, list_s(m)
+    integer, intent(in) :: m
+    integer(int64), intent(in) :: s,list_s(m)
     integer :: bmin, bmax 
     bmin = 1; bmax = m
     do
@@ -1735,11 +1814,22 @@ contains
     end do
   end subroutine findstate
 
-  subroutine representative_SQ(NODmax,t,ell,n) 
+  subroutine representative_SQ_32(NODmax,t,ell,n)
+    integer, intent(in) :: NODmax
+    integer(index_int), intent(out) :: t
+    integer, intent(out) :: ell(6)
+    integer, intent(inout) :: n(NODmax)
+    integer(int64) :: rank
+    call representative_SQ_64(NODmax,rank,ell,n)
+    t=checked_index(rank,'representative_SQ: use an int64 rank output')
+  end subroutine representative_SQ_32
+
+  subroutine representative_SQ_64(NODmax,t,ell,n)
     use input_param, only: L1,L2,L3,L4,L5,L6,shift_1,shift_2,shift_3,shift_4,shift_5,shift_6
     integer,intent(in)::NODmax 
     integer,intent(inout)::n(NODmax) 
-    integer,intent(out) :: t, ell(6)
+    integer(int64),intent(out) :: t
+    integer,intent(out) :: ell(6)
     integer :: i1,i2,i3,i4,i5,i6,l,largest
     integer :: lex_image(NODmax)
     integer, allocatable :: nd(:)
@@ -1820,7 +1910,7 @@ contains
       end do
     end do
     t = inv_list(n,NODmax)
-  end subroutine representative_SQ
+  end subroutine representative_SQ_64
   !
   subroutine reference_checkstate_occupation_SQ(n,np,ro,NODmax,pk1,pk2,pk3,pk4,pk5,pk6) 
     use input_param, only: L1,L2,L3,L4,L5,L6,NOS,shift_1,shift_2,shift_3,shift_4,shift_5,shift_6
@@ -1918,7 +2008,8 @@ contains
     use input_param, only: L1,L2,L3,L4,L5,L6,shift_1,shift_2,shift_3,shift_4,shift_5,shift_6
     integer,intent(in)::NODmax 
     integer,intent(inout)::n(NODmax) 
-    integer,intent(out) :: t, ell(6)
+    integer(int64),intent(out) :: t
+    integer,intent(out) :: ell(6)
     integer :: i1,i2,i3,i4,i5,i6,l,largest
     integer, allocatable :: nd(:)
     allocate(nd(NODmax))

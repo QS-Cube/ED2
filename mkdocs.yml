@@ -68,6 +68,7 @@ nav:
       - Faster exact lex setup: development/exact-lex-setup-v5.md
       - Complex CSR implementation: development/generic-complex-csr-main.md
       - Typed BLAS/LAPACK interfaces: development/typed-blas-lapack-main.md
+      - Integer kinds and large basis labels: development/integer-kinds.md
       - Coefficient-certified cache capacity: development/coefficient-certified-cache-cap-main.md
       - Optional padded-cache release: development/csr-release-padded-main.md
       - Direct two-pass CSR construction: development/direct-complex-csr-two-pass.md

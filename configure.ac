@@ -29,6 +29,26 @@ case "$FC" in
     ;;
 esac
 
+## Integer ABI: large raw-basis labels are explicitly INTEGER(int64), whereas
+## site/reduced indices and the linked BLAS/LAPACK interface remain LP64.
+AC_FC_SRCEXT([f90])
+AC_MSG_CHECKING([for the supported 32-bit default INTEGER model])
+AC_COMPILE_IFELSE([AC_LANG_SOURCE([[
+program check_ed2_integer_model
+  use iso_fortran_env, only: int32, int64
+  implicit none
+  integer, parameter :: supported = 1 / merge(1, 0, kind(0) == int32)
+  integer(int64) :: basis_rank
+  basis_rank = int(huge(0_int32), int64) + 1_int64
+  if (supported /= 1 .or. basis_rank <= 0_int64) stop 1
+end program check_ed2_integer_model
+]])], [AC_MSG_RESULT([yes])], [
+  AC_MSG_RESULT([no])
+  AC_MSG_ERROR([ED2 uses explicit 64-bit raw basis ranks and 32-bit LP64 library indices.
+Remove global INTEGER promotion options such as -i8 or -fdefault-integer-8.
+They are unnecessary for large raw basis ranks and incompatible with this LP64 build.])
+])
+
 ## LAPACK / BLAS
 AC_ARG_WITH(lapack,[AS_HELP_STRING([--with-lapack=ARG],[LAPACK library.
                                      ARG must be one of

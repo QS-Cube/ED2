@@ -31,6 +31,7 @@ EXTRA_DIST = \
   docs/development/generic-complex-csr-main.md \
   docs/development/lazy-matvec-scratch-main.md \
   docs/development/typed-blas-lapack-main.md \
+  docs/development/integer-kinds.md \
   docs/examples/chain.md \
   docs/examples/cubic.md \
   docs/examples/cubic_sp_HB.md \

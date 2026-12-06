@@ -116,10 +116,21 @@ check that those symmetries are valid.
 ## Saved wavefunctions and restart
 
 With `wr_wf=1`, files are named `wf1.bin`, `wf2.bin`, and so on, under
-`FILE_wf`. They contain a Fortran sequential unformatted record holding the
-complex vector. They are **not** text `eigenvec_*.dat` files, and do not contain
-the product-basis labels or a complete model description. `energy.dat` is a
-separate text table with state indices and energies.
+`FILE_wf`. Each current file contains six Fortran sequential unformatted
+basis-metadata records followed by the complex vector record. The metadata
+binds the vector to its representative convention, dimensions, sector, local
+spins/caps, generators, representative labels, and normalization factors.
+The files are **not** text `eigenvec_*.dat` files and do not contain a complete
+Hamiltonian description. `energy.dat` is a separate text table with state
+indices and energies.
+
+New files use the `ED2_WAVEFUNCTION_BASIS_V2` tag and 64-bit representative
+labels. The reader also accepts V1 files with 32-bit labels after checking
+the saved basis against the current one. Untagged historical vector files
+remain usable only with the colex convention; lex restarts require embedded
+metadata. Older executables cannot read V2 files. Keep the original files
+when moving between versions. See the
+[format layout](../development/integer-kinds.md#checkpoint-compatibility).
 
 The vector components use ED2's ordered **symmetry-adapted representative
 basis** when spatial symmetries are enabled. They are not directly amplitudes

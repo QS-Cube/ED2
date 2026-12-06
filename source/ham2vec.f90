@@ -1,8 +1,9 @@
 module ham2vec
+  use ed2_kinds, only: basis_int, index_int, checked_index
   implicit none
   complex(8), parameter :: zu = (1.0d0,0.0d0), zi = (0.0d0,1.0d0), zz = (0.0d0,0.0d0)
   real(8), parameter :: eps = 1.0d-15
-  integer, allocatable :: wk_loc(:,:)
+  integer(index_int), allocatable :: wk_loc(:,:)
   complex(8), allocatable :: wk_ele(:,:)
   ! Optional compressed row-wise copy of fully cached COMPLEX Hamiltonian.
   ! Default is historical padded storage; no effect unless enabled.
@@ -13,7 +14,7 @@ module ham2vec
   ! Optional coefficient-certified upper bound on padded cache row width.
   logical, save :: cache_coeff_bound=.false.
   logical, save :: csr_direct_build=.false.
-  integer, allocatable, save :: csr_rowptr(:),csr_target(:)
+  integer(index_int), allocatable, save :: csr_rowptr(:),csr_target(:)
   complex(8), allocatable, save :: csr_coeff(:)
   !
 contains
@@ -22,7 +23,7 @@ contains
     use iso_fortran_env, only: int64
     use input_param, only: wk_dim
     integer, intent(in) :: lv
-    integer :: status,release_status,istat,i,j,nnz,p
+    integer :: status,release_status,istat,i,j,nnz,p,rowptr_length
     integer(int64) :: entries,extra_bytes,old_bytes
     character(len=16) :: setting,release_setting
     setting=''
@@ -52,10 +53,14 @@ contains
     if(allocated(csr_coeff))deallocate(csr_coeff)
     if(.not.csr_complex_cache)return
     if(wk_dim/=lv)error stop 'ED2_CSR_COMPLEX_CACHE requires fully cached matrix'
+    if(lv<1)error stop 'ED2_CSR_COMPLEX_CACHE requires a positive reduced dimension'
+    ! The terminal row pointer is indexed at lv+1, independently of the
+    ! number of retained entries. Check in int64 before forming that extent.
+    rowptr_length=checked_index(int(lv,basis_int)+1_basis_int,'CSR row-pointer extent')
 
     ! Preserve all original non-sentinel terms, including explicit zeros.
     ! No sorting or floating-point reassociation is allowed.
-    allocate(csr_rowptr(lv+1),stat=istat)
+    allocate(csr_rowptr(rowptr_length),stat=istat)
     if(istat/=0)error stop 'ED2_CSR_COMPLEX_CACHE row allocation failed'
     csr_rowptr(1)=1
     entries=0_int64
@@ -85,15 +90,15 @@ contains
       end do
       if(p/=csr_rowptr(i+1))error stop 'ED2_CSR_COMPLEX_CACHE row count mismatch'
     end do
-    extra_bytes=int(storage_size(csr_rowptr)/8,int64)*int(size(csr_rowptr),int64)+ &
-      int(storage_size(csr_target)/8,int64)*int(size(csr_target),int64)+ &
-      int(storage_size(csr_coeff)/8,int64)*int(size(csr_coeff),int64)
+    extra_bytes=int(storage_size(csr_rowptr)/8,int64)*size(csr_rowptr,kind=int64)+ &
+      int(storage_size(csr_target)/8,int64)*size(csr_target,kind=int64)+ &
+      int(storage_size(csr_coeff)/8,int64)*size(csr_coeff,kind=int64)
     write(*,'(a,i0,a,i0)') &
       'Hamiltonian action: csr-complex cache entries=',size(csr_coeff), &
       ', extra_bytes=',extra_bytes
     if(csr_release_padded)then
-      old_bytes=int(storage_size(wk_loc)/8,int64)*int(size(wk_loc),int64)+ &
-        int(storage_size(wk_ele)/8,int64)*int(size(wk_ele),int64)
+      old_bytes=int(storage_size(wk_loc)/8,int64)*size(wk_loc,kind=int64)+ &
+        int(storage_size(wk_ele)/8,int64)*size(wk_ele,kind=int64)
       ! Peak construction memory still includes both representations.
       ! Deallocation reduces long-lived cached storage, not peak RSS.
       deallocate(wk_loc,wk_ele,stat=istat)
@@ -153,18 +158,20 @@ contains
     use iso_fortran_env, only: int64
     implicit none
     integer, intent(in)::lv
-    integer :: s, id, wk_dim1
+    integer(basis_int) :: s
+    integer(index_int) :: id, wk_dim1
     integer :: n0, n1, n2, i1, i2, dN
     integer :: i, j, ell(6), jd, max_jd,nominal_width,width_status
     integer :: direct_status,prereq_status,alloc_status
-    integer :: pass,first,last,batch_rows,ib,batch_max,nnz,pos
+    integer :: pass,first,last,batch_rows,ib,batch_max,nnz,pos,rowptr_length
     integer, parameter :: direct_batch_rows=64
     integer(int64) :: nominal_bytes,bounded_bytes,bytes_per_element
-    integer(int64) :: entries,extra_bytes,stage_bytes,max_stage_bytes
+    integer(int64) :: entries,extra_bytes,stage_bytes,max_stage_bytes,batch_first
     character(len=16) :: width_setting,direct_setting,prereq_setting
     integer, allocatable :: ni(:), st_list(:)
     complex(8) :: c
     !
+    if(lv<1)error stop 'Hamiltonian cache requires a positive reduced dimension'
     if(wk_dim < 0)then
       wk_dim = lv
     else
@@ -181,7 +188,8 @@ contains
     end if
     cache_coeff_bound=width_status==0.and.trim(adjustl(width_setting))=='1'
     if(MNTE < 0)then
-      wk_dim1= 2*NO_one+8*NO_two+1
+      wk_dim1=checked_index(2_basis_int*int(NO_one,basis_int)+8_basis_int*int(NO_two,basis_int)+ &
+        1_basis_int,'Hamiltonian cache row width')
       if(cache_coeff_bound)then
         nominal_width=wk_dim1
         call coefficient_certified_cache_width(wk_dim1)
@@ -197,7 +205,7 @@ contains
           ', initial_bytes_saved=',nominal_bytes-bounded_bytes
       end if
     else
-      wk_dim1= MNTE + 1
+      wk_dim1=checked_index(int(MNTE,basis_int)+1_basis_int,'Hamiltonian cache row width')
       if(cache_coeff_bound) &
         write(*,'(a)') 'Hamiltonian cache: explicit MNTE override preserved'
     end if
@@ -223,6 +231,7 @@ contains
       if(prereq_status/=0.or.trim(adjustl(prereq_setting))/='1') &
         error stop 'ED2_CSR_DIRECT_BUILD requires ED2_CSR_RELEASE_PADDED_CACHE=1'
       if(wk_dim/=lv)error stop 'ED2_CSR_DIRECT_BUILD requires fully cached matrix'
+      rowptr_length=checked_index(int(lv,basis_int)+1_basis_int,'CSR row-pointer extent')
       csr_complex_cache=.true.
       csr_release_padded=.true.
       if(allocated(csr_rowptr))deallocate(csr_rowptr)
@@ -234,7 +243,7 @@ contains
     dN = NODmax-NODmin
     max_jd=1
     if(csr_direct_build)then
-      allocate(csr_rowptr(lv+1),stat=alloc_status)
+      allocate(csr_rowptr(rowptr_length),stat=alloc_status)
       if(alloc_status/=0)error stop 'ED2_CSR_DIRECT_BUILD rowptr allocation failed'
       csr_rowptr(1)=1
       entries=0_int64
@@ -242,13 +251,17 @@ contains
       ! Pass 1 counts occupied records with no global padded matrix.
       ! Pass 2 allocates EXACT CSR capacity and generates the same rows.
       do pass=1,2
-        do first=1,lv,direct_batch_rows
-          last=min(lv,first+direct_batch_rows-1)
+        ! The final loop increment and the provisional last row may lie
+        ! beyond int32 even though every actual row index fits. Keep the
+        ! batch ordinal in int64 and narrow only endpoints bounded by lv.
+        do batch_first=1_int64,int(lv,int64),int(direct_batch_rows,int64)
+          first=int(batch_first,index_int)
+          last=int(min(int(lv,int64),batch_first+int(direct_batch_rows-1,int64)),index_int)
           batch_rows=last-first+1
           allocate(wk_loc(wk_dim1,batch_rows),wk_ele(wk_dim1,batch_rows),stat=alloc_status)
           if(alloc_status/=0)error stop 'ED2_CSR_DIRECT_BUILD batch allocation failed'
-          stage_bytes=int(storage_size(wk_loc)/8,int64)*int(size(wk_loc),int64)+ &
-            int(storage_size(wk_ele)/8,int64)*int(size(wk_ele),int64)
+          stage_bytes=int(storage_size(wk_loc)/8,int64)*size(wk_loc,kind=int64)+ &
+            int(storage_size(wk_ele)/8,int64)*size(wk_ele,kind=int64)
           max_stage_bytes=max(max_stage_bytes,stage_bytes)
           call fill_cache_batch(first,last,batch_max)
           max_jd=max(max_jd,batch_max)
@@ -286,9 +299,9 @@ contains
           if(alloc_status/=0)error stop 'ED2_CSR_DIRECT_BUILD CSR allocation failed'
         end if
       end do
-      extra_bytes=int(storage_size(csr_rowptr)/8,int64)*int(size(csr_rowptr),int64)+ &
-        int(storage_size(csr_target)/8,int64)*int(size(csr_target),int64)+ &
-        int(storage_size(csr_coeff)/8,int64)*int(size(csr_coeff),int64)
+      extra_bytes=int(storage_size(csr_rowptr)/8,int64)*size(csr_rowptr,kind=int64)+ &
+        int(storage_size(csr_target)/8,int64)*size(csr_target,kind=int64)+ &
+        int(storage_size(csr_coeff)/8,int64)*size(csr_coeff,kind=int64)
       write(*,'(a,i0,a,i0)') &
         'Hamiltonian action: csr-complex cache entries=',size(csr_coeff), &
         ', extra_bytes=',extra_bytes
@@ -521,7 +534,8 @@ contains
     implicit none
     integer, intent(in)::lv
     complex(8),intent(inout)::Ham(lv,lv)
-    integer::s,id
+    integer(basis_int) :: s
+    integer(index_int) :: id
     integer :: n0, n1, n2, i1, i2, dN
     integer :: i, j, ell(6)
     integer, allocatable :: ni(:), st_list(:)
@@ -703,11 +717,12 @@ contains
     complex(8), intent(out) :: v0(lv)
     integer, intent(in) :: NODmax,NODmin
     real(8), intent(in) :: list_r(1:lv)           
-    integer, intent(in)::list_s(1:lv)          
+    integer(basis_int), intent(in)::list_s(1:lv)
     complex(8),intent(in)::explist(L1,L2,L3,L4,L5,L6)
     integer :: j, i, ell(6)
     integer, allocatable ::ni(:), st_list(:)
-    integer :: s,id,wk_dim1
+    integer(basis_int) :: s
+    integer(index_int) :: id,wk_dim1
     integer :: n0, n1, n2, i1, i2, dN
     complex(8) :: c
     
@@ -917,7 +932,8 @@ contains
     complex(8), intent(in) :: v1(lv)
     integer, intent(in) :: list_n(non)
     real(8), intent(inout) :: expe_lm(3,NOS)
-    integer :: s, j, i, i1, id, ell(6)
+    integer(basis_int) :: s
+    integer(index_int) :: j, i, i1, id, ell(6)
     integer :: n0, n1, dN
     real(8) :: expval(3)
     integer, allocatable :: ni(:), st_list(:)
@@ -987,7 +1003,8 @@ contains
     complex(8), intent(in) :: v1(lv)
     complex(8), intent(inout) :: expe_cf(3,3)
     integer, intent(in) :: p_two_cf(2)
-    integer :: i1,i2,n0,n1,n2,s,i,id,ell(6),j,V,a,b,dN
+    integer(basis_int) :: s
+    integer(index_int) :: i1,i2,n0,n1,n2,i,id,ell(6),j,V,a,b,dN
     complex(8) :: expval(3,3)
     integer, allocatable :: ni(:), st_list(:), p_two(:,:)
     logical, allocatable :: fswap(:)

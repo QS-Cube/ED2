@@ -1,10 +1,11 @@
 module lanczos
+  use ed2_kinds, only: index_int, blas_int
   use input_param, only: real8_is_finite
   use blas_lapack_interfaces, only: dlamch, dznrm2, zdotc, dstevx, &
     zdscal, zcopy, zaxpy
   use ham2vec
   implicit none
-  integer :: ite_lancz, maxitr, dim, minitr, itrint
+  integer(index_int) :: ite_lancz, maxitr, dim, minitr, itrint
   real(8) :: lnc_ene_conv
   namelist /input_lancz/ lnc_ene_conv, maxitr, minitr, itrint
 contains
@@ -18,7 +19,7 @@ contains
   subroutine lanczos_routines(ene,THS,psi) 
     use input_param, only: NODmax, NODmin, list_s, list_r, explist 
     real(8), allocatable, intent(out) :: ene(:)
-    integer, intent(in) :: THS
+    integer(index_int), intent(in) :: THS
     complex(8), allocatable, intent(out) :: psi(:,:)
     complex(8), allocatable :: xpsi(:,:)
     real(8) :: alpha(2), residual_norm
@@ -65,10 +66,11 @@ contains
     complex(8), intent(out) :: psi_io(dim)
     complex(8), allocatable :: psi(:,:)
     real(8), allocatable :: alpha(:), beta(:), z(:,:)
-    integer :: i, m, info, ell, il = 1, iu = 1, mitr
+    integer(index_int) :: i, ell, mitr
+    integer(blas_int) :: m, info, il = 1, iu = 1
     real(8) :: tmp(2), abstol, conv, hnorm, observed_scale, vl = 0.0d0, vu = 0.0d0
     logical :: breakdown, have_previous_ritz, small_centered_residual
-    integer, allocatable :: iwork(:), ifail(:)
+    integer(blas_int), allocatable :: iwork(:), ifail(:)
     real(8), allocatable :: work(:), w(:), d(:), e(:)
     abstol = 2.0d0*dlamch('S')
     if(maxitr<1.or.minitr<1.or.itrint<1.or.lnc_ene_conv<=0.0d0) &
@@ -131,6 +133,7 @@ contains
         end do
       end if
       if(i==mitr.or.breakdown.or.(i>1.and.i>=minitr.and.mod(i,itrint)==0))then
+        if(i>huge(i)/5)error stop 'Lanczos projected dimension exceeds LP64 workspace limits'
         allocate(w(i),d(i),e(i),iwork(5*i), ifail(i), work(5*i), z(i,1))
         if(i == 1)then
            if(.not.breakdown.and.dim>1) &

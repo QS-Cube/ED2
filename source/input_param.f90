@@ -1,11 +1,12 @@
 module input_param
   use iso_fortran_env, only: int64
+  use ed2_kinds, only: basis_int, index_int
   implicit none
-  integer :: NOS       ! number of sites
-  integer :: NODmax    ! Upper limit value for number of down spins
-  integer :: NODmin    ! Lower limit value for number of down spins
+  integer(index_int) :: NOS       ! number of sites
+  integer(index_int) :: NODmax    ! Upper limit value for number of down spins
+  integer(index_int) :: NODmin    ! Lower limit value for number of down spins
   integer :: NOV       ! Number of lowest eigenvectors used for computing static physical quantities.
-  integer :: THS       ! Total Hilbelt space of the target space 
+  integer(index_int) :: THS       ! Reduced Hilbert-space dimension (LP64 matrix index)
   integer :: NO_one    ! number of one-body interactions
   integer :: NO_two    ! number of two-body interactions
   integer :: wk_dim    ! dimensions of the work array
@@ -15,7 +16,7 @@ module input_param
   integer, allocatable :: p_two(:,:)  ! locations of two-body interactions: p_two(2,1:NO_two)
   real(8), allocatable :: Jint(:,:)   ! Jint(1:9 [Jx,Jy,Jz,Dx,Dy,Dz],1:NO_two)
   real(8), allocatable :: hvec(:,:)   ! magnetic_field(1:3[hx,hy,hz],1:NO_one)
-  integer, allocatable :: local_NODmax(:)  ! local_NODmax(i) : NODmax for ith site 
+  integer(index_int), allocatable :: local_NODmax(:)  ! local_NODmax(i) : NODmax for ith site
   real(8), allocatable :: local_spin(:)    ! local_spin(i)   : spin for ith site 
   !
   integer :: cal_lm ! flag for expectation values of local magnetizations
@@ -28,12 +29,12 @@ module input_param
   character(100) :: FILE_S1="", FILE_S2="", FILE_S3="", FILE_S4="", FILE_S5="", FILE_S6=""
   character(100) :: OUTDIR
   !
-  integer :: L1=1, L2=1, L3=1, L4=1, L5=1, L6=1
-  integer :: M1=0, M2=0, M3=0, M4=0, M5=0, M6=0
+  integer(index_int) :: L1=1, L2=1, L3=1, L4=1, L5=1, L6=1
+  integer(index_int) :: M1=0, M2=0, M3=0, M4=0, M5=0, M6=0
   real(8) :: PI, rk1, rk2, rk3, rk4, rk5, rk6
-  integer, allocatable :: list_s(:)
+  integer(basis_int), allocatable :: list_s(:)  ! Raw representative ranks, independent of THS
   real(8), allocatable :: list_r(:)
-  integer, allocatable :: shift_1(:), shift_2(:), shift_3(:), shift_4(:), shift_5(:), shift_6(:)
+  integer(index_int), allocatable :: shift_1(:), shift_2(:), shift_3(:), shift_4(:), shift_5(:), shift_6(:)
   complex(8), allocatable :: explist(:,:,:,:,:,:)
   !
   integer :: cal_cf     ! flag for expectation values of two-body correlation functions
@@ -50,6 +51,8 @@ module input_param
   !
   real(8), allocatable :: ene(:)
   complex(8),allocatable :: psi(:,:) 
+  character(len=32), parameter, private :: basis_tag_v1='ED2_WAVEFUNCTION_BASIS_V1'
+  character(len=32), parameter, private :: basis_tag_v2='ED2_WAVEFUNCTION_BASIS_V2'
   !
 contains
   !
@@ -265,13 +268,15 @@ contains
 
   subroutine write_basis_records(unit_number,dim)
     integer, intent(in) :: unit_number,dim
-    character(len=32), parameter :: tag='ED2_WAVEFUNCTION_BASIS_V1'
     integer :: ios
-    ! This 52-byte LP64 record differs in size from every legacy complex(8)
+    ! V2 changes only the representative ranks from int32 to int64. Site
+    ! indices, reduced dimensions and the record version remain explicitly
+    ! int32; compiler default-integer options cannot define the disk layout.
+    ! This 52-byte record differs in size from every legacy complex(8)
     ! vector record (a multiple of 16 bytes), including dimensions one to three.
-    write(unit_number,iostat=ios)tag,representative_convention,1
+    write(unit_number,iostat=ios)basis_tag_v2,representative_convention,2_index_int
     if(ios/=0)error stop 'Cannot write wavefunction basis metadata header'
-    write(unit_number,iostat=ios)NOS,NODmin,NODmax,dim
+    write(unit_number,iostat=ios)NOS,NODmin,NODmax,int(dim,index_int)
     if(ios/=0)error stop 'Cannot write wavefunction basis metadata dimensions'
     write(unit_number,iostat=ios)L1,L2,L3,L4,L5,L6,M1,M2,M3,M4,M5,M6
     if(ios/=0)error stop 'Cannot write wavefunction basis metadata sector'
@@ -307,13 +312,21 @@ contains
     integer, intent(in) :: unit_number,dim
     character(len=32) :: tag
     character(len=16) :: convention
-    integer :: ios,dims(4),sector(12),format_version
-    integer, allocatable :: saved_caps(:),saved_maps(:,:),saved_ranks(:)
+    integer :: ios
+    integer(index_int) :: dims(4),sector(12),format_version
+    integer(index_int), allocatable :: saved_caps(:),saved_maps(:,:),saved_ranks_v1(:)
+    integer(basis_int), allocatable :: saved_ranks(:)
     real(8), allocatable :: saved_spin(:),saved_norms(:)
     read(unit_number,iostat=ios)tag,convention,format_version
     if(ios/=0)error stop 'Invalid wavefunction basis metadata header'
-    if(format_version/=1)error stop 'Unknown wavefunction basis metadata record version'
-    if(tag/='ED2_WAVEFUNCTION_BASIS_V1')error stop 'Unknown wavefunction basis metadata version'
+    select case(tag)
+    case(basis_tag_v1)
+      if(format_version/=1_index_int)error stop 'Wavefunction basis tag and record version disagree'
+    case(basis_tag_v2)
+      if(format_version/=2_index_int)error stop 'Wavefunction basis tag and record version disagree'
+    case default
+      error stop 'Unknown wavefunction basis metadata version'
+    end select
     if(convention/=representative_convention)error stop 'Wavefunction representative convention does not match'
     read(unit_number,iostat=ios)dims
     if(ios/=0)error stop 'Invalid wavefunction basis metadata dimensions'
@@ -333,7 +346,15 @@ contains
       any(saved_maps(:,3)/=shift_3).or.any(saved_maps(:,4)/=shift_4).or. &
       any(saved_maps(:,5)/=shift_5).or.any(saved_maps(:,6)/=shift_6)) &
       error stop 'Wavefunction symmetry generators do not match'
-    read(unit_number,iostat=ios)saved_ranks,saved_norms
+    if(format_version==1_index_int)then
+      allocate(saved_ranks_v1(dim))
+      read(unit_number,iostat=ios)saved_ranks_v1,saved_norms
+      if(ios/=0)error stop 'Invalid wavefunction basis metadata representatives'
+      ! Widen the saved coordinates, never narrow the current int64 basis.
+      saved_ranks=int(saved_ranks_v1,basis_int)
+    else
+      read(unit_number,iostat=ios)saved_ranks,saved_norms
+    end if
     if(ios/=0)error stop 'Invalid wavefunction basis metadata representatives'
     if(any(saved_ranks/=list_s))error stop 'Wavefunction representative coordinates do not match'
     if(.not.all(real8_is_finite(saved_norms)))error stop 'Wavefunction basis normalization is nonfinite'
@@ -350,10 +371,12 @@ contains
     tag=''
     read(unit_number,iostat=ios)tag
     rewind(unit_number)
-    if(ios==0.and.tag=='ED2_WAVEFUNCTION_BASIS_V1')then
+    if(ios==0.and.(tag==basis_tag_v1.or.tag==basis_tag_v2))then
       call verify_basis_records(unit_number,dim)
       legacy=.false.
     else
+      if(ios==0.and.index(tag,'ED2_WAVEFUNCTION_BASIS_')==1) &
+        error stop 'Unknown wavefunction basis metadata version'
       if(trim(representative_convention)/='colex-v1') &
         error stop 'A lex wavefunction requires basis metadata embedded in its own vector file'
       legacy=.true.
