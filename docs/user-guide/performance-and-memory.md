@@ -84,6 +84,12 @@ colex and lex vectors are related by a permutation and character phases.
 See [the algorithm, validation and checkpoint format](../development/certified-lex-basis.md)
 for the precise convention and resource bounds.
 
+The v5 lex implementation reduces repeated work while constructing the group
+tables. `ED2_LEX_SETUP_SECONDS` reports this preparation time; include it when
+comparing complete calculations. See the [exact setup optimization and its
+v4 comparison](../development/exact-lex-setup-v5.md) for the implementation and
+validation procedure.
+
 ## Check the basic run first
 
 Start from a known working input deck:

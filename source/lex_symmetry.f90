@@ -4,6 +4,8 @@
 ! differs deliberately from ED2's original colex convention.  The input
 ! remains the existing ordered product of six finite generator powers.
 ! All setup is serial; successful setup leaves immutable query tables.
+! Sparse Schreier probes accelerate lookup while full permutation equality
+! remains the acceptance criterion; no lattice coordinates are consulted.
 module lex_symmetry
   use iso_fortran_env, only: int64
   implicit none
@@ -96,6 +98,19 @@ contains
     end do
   end function table_size
 
+  pure integer function finish_hash_slot(hash,slots) result(s)
+    integer(int64), intent(in) :: hash
+    integer, intent(in) :: slots
+    integer(int64) :: h
+    ! Fold every byte into the low bits before applying a power-of-two mask.
+    ! This avoids clustering when separating-site images share low bits.
+    ! All operations are bitwise; signed integer overflow is not required.
+    h=ieor(hash,ishft(hash,-32))
+    h=ieor(h,ishft(h,-16))
+    h=ieor(h,ishft(h,-8))
+    s=int(iand(h,int(slots-1,int64)))+1
+  end function finish_hash_slot
+
   pure integer function hash_slot(values,slots) result(s)
     integer, intent(in) :: values(:),slots
     integer(int64) :: h
@@ -106,7 +121,7 @@ contains
     do j=1,size(values)
       h=ieor(ishftc(h,7),int(values(j),int64))
     end do
-    s=int(iand(h,int(slots-1,int64)))+1
+    s=finish_hash_slot(h,slots)
   end function hash_slot
 
   integer function find_permutation(permutation,maps,slots,slot) result(index)
@@ -352,6 +367,7 @@ contains
     logical, intent(out) :: ok
     character(len=*), intent(out) :: reason
     integer :: status,cursor,j,s,t,z,row,slot,hit,sgcount,sgcap,hcount,hcap,newcap,hashsize
+    integer :: probe_count,probe(8),signature(8),i
     integer, allocatable :: sg(:,:),hwork(:,:),slots_sg(:),slots_h(:),work(:)
     integer(int64), allocatable :: sq(:),hq(:)
     integer(int64) :: cq,persistent_bytes,temporary_bytes,stride
@@ -413,15 +429,39 @@ contains
       reason='lex Schreier workspace allocation failed'; return
     end if
     slots_sg=0; slots_h=0; sgcount=0; sgcap=0; hcount=0; hcap=0
+    ! Sparse probes only select hash buckets.  Matching probes never certify
+    ! equal permutations: every candidate match is checked at ALL sites.
+    ! This remains exact when all generators fix every selected probe.
+    probe_count=min(8,n_sites)
+    do i=1,probe_count
+      probe(i)=1+int(int(i-1,int64)*int(n_sites-1,int64)/int(max(1,probe_count-1),int64))
+    end do
     call grow_permutations(sg,sq,sgcap,min(8,limit_h),grown,reason)
     if(.not.grown)return
     do row=1,orbit_size
       t=index%points(row)
       do j=1,n_symmetric
         z=index%position(symmetric_g(t,j))
-        work=index%invtrans(symmetric_g(index%trans(:,row),j),z)
         cq=modulo(symmetric_charge(j)+index%tcharge(row)-index%tcharge(z),lex_character_modulus)
-        hit=find_permutation(work,sg,slots_sg,slot)
+        do i=1,probe_count
+          signature(i)=index%invtrans(symmetric_g(index%trans(probe(i),row),j),z)
+        end do
+        slot=hash_slot(signature(1:probe_count),hashsize)
+        do
+          hit=slots_sg(slot)
+          if(hit==0)exit
+          if(all(sg(probe(1:probe_count),hit)==signature(1:probe_count)))then
+            ! Exact equality T_z^{-1} g T_row == S is equivalent to
+            ! g T_row == T_z S.  Avoid a full temporary and full-map hash
+            ! when this already stored Schreier generator is repeated.
+            do s=1,n_sites
+              if(symmetric_g(index%trans(s,row),j)/=index%trans(sg(s,hit),z))exit
+            end do
+            if(s>n_sites)exit
+          end if
+          slot=slot+1
+          if(slot>hashsize)slot=1
+        end do
         if(hit>0)then
           if(sq(hit)/=cq)then
             reason='lex Schreier-generator character conflict'; return
@@ -436,7 +476,10 @@ contains
             if(.not.grown)return
           end if
           sgcount=sgcount+1
-          sg(:,sgcount)=work; sq(sgcount)=cq; slots_sg(slot)=sgcount
+          do s=0,n_sites
+            sg(s,sgcount)=index%invtrans(symmetric_g(index%trans(s,row),j),z)
+          end do
+          sq(sgcount)=cq; slots_sg(slot)=sgcount
         end if
       end do
     end do
@@ -590,7 +633,7 @@ contains
       t=point(primary)%invtrans(t,row)
       hash=ieor(ishftc(hash,7),int(t,int64))
     end do
-    slot=int(iand(hash,int(size(point(primary)%sigslot)-1,int64)))+1
+    slot=finish_hash_slot(hash,size(point(primary)%sigslot))
     do
       h=point(primary)%sigslot(slot)
       if(h==0)return

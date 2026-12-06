@@ -5,6 +5,7 @@ on:
     paths:
       - 'source/**'
       - 'tests/lex_basis/**'
+      - 'tests/lex_setup_v5/**'
       - 'tests/audit_basis_symmetry*'
       - '.github/workflows/certified-lex-basis.yml'
   push:
@@ -12,6 +13,7 @@ on:
     paths:
       - 'source/**'
       - 'tests/lex_basis/**'
+      - 'tests/lex_setup_v5/**'
       - '.github/workflows/certified-lex-basis.yml'
   workflow_dispatch:
 
@@ -48,6 +50,17 @@ jobs:
           python3 -B tests/lex_basis/validate_v4.py \
             --source "$PWD/source" --baseline-source "$RUNNER_TEMP/frozen-v3" \
             --out "$RUNNER_TEMP/lex-validation" --fc gfortran-${{ matrix.gnu }}
+      - name: Recover the verified lex v4 source baseline
+        run: |
+          mkdir -p "$RUNNER_TEMP/frozen-v4"
+          for file in input_param.f90 lex_symmetry.f90 state_lists.f90 ham2vec.f90; do
+            git show "d5c8518d8d5347332e16c0d135902507dab6423f:source/$file" > "$RUNNER_TEMP/frozen-v4/$file"
+          done
+      - name: Check exact setup, representative, transporter and collision equivalence
+        run: |
+          python3 -B tests/lex_setup_v5/validate_setup_v5.py \
+            --source "$PWD/source" --baseline-source "$RUNNER_TEMP/frozen-v4" \
+            --out "$RUNNER_TEMP/lex-setup-v5" --fc gfortran-${{ matrix.gnu }}
       - name: Preserve the existing ordered-word contract
         run: python3 -B tests/audit_basis_symmetry.py --fc gfortran-${{ matrix.gnu }}
       - name: Upload the exact validation record
@@ -59,3 +72,5 @@ jobs:
             ${{ runner.temp }}/lex-validation/audit.json
             ${{ runner.temp }}/lex-validation/cases.json
             ${{ runner.temp }}/lex-validation/source_snapshot/
+            ${{ runner.temp }}/lex-setup-v5/audit.json
+            ${{ runner.temp }}/lex-setup-v5/cases.json

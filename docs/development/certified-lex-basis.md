@@ -49,6 +49,11 @@ compatible with the current Hamiltonian routines. An already canonical input
 uses the identity tuple. A successful serial setup leaves all query tables
 read-only for OpenMP workers, including indices for every site orbit.
 
+The [v5 preparation implementation](exact-lex-setup-v5.md) recognizes repeated
+Schreier generators with sparse dictionary probes and complete permutation
+equality. It reduces repeated array construction while retaining the same
+certified group, character and representative coordinates.
+
 The default certificate limits are 200,000 original words, a point stabilizer
 of at most 4096 elements and 256 MiB of explicitly counted numeric tables,
 including tracked setup allocations. Diagnostics distinguish resident tables

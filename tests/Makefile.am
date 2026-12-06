@@ -12,6 +12,8 @@ EXTRA_DIST = test_ex1.sh test_common.sh \
              lex_basis/lex_driver.f90 lex_basis/provenance_driver.f90 \
              lex_basis/reinitialize_driver.f90 lex_basis/checkpoint_driver.f90 \
              lex_basis/README.md \
+             lex_setup_v5/validate_setup_v5.py lex_setup_v5/setup_sequence_driver.f90 \
+             lex_setup_v5/expected_coverage.json lex_setup_v5/README.md \
              audit_multivector_local_mag.f90 \
              verify_ex9.py check_release_metadata.py \
              release_archive_preflight.py test_release_guards.py \
