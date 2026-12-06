@@ -241,13 +241,17 @@ def main():
         work = root / f'checkpoint-{kind}'
         prepare(work, algorithm=1, restart=True)
         checkpoint(work)
+        diagnostic = None
         if kind == 'truncated-wavefunction':
             (work / 'wf1.bin').write_bytes(wave[:coefficient_offset + 8])
+            # Intel prints a character ERROR STOP argument without GNU's
+            # "ERROR STOP" prefix. Require ED2's precise diagnostic itself.
+            diagnostic = 'Cannot read a complete wavefunction coefficient record'
         elif kind == 'missing-wavefunction':
             (work / 'wf1.bin').unlink()
         else:
             (work / 'energy.dat').write_text('1 not-an-energy\n')
-        reject(work, None)
+        reject(work, diagnostic)
 
     summary = dict(executable=str(exe), results=results,
                    passed=sum(row['status'] == 'PASS' for row in results),
