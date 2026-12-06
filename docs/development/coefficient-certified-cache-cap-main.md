@@ -1,5 +1,12 @@
 # Coefficient-certified padded Hamiltonian row capacity (general ED2)
 
+> **Upstream integration (19 November 2026):** The general ED2
+> functionality documented here is included in `QS-Cube/ED2:main` through
+> [PR #1](https://github.com/QS-Cube/ED2/pull/1). Branch names, PR numbers,
+> and local measurements below document the development and verification
+> history; they do not establish a separately tagged release or a
+> measured reduction in whole-process peak RSS.
+
 **Status:** opt-in general peak-construction *allocation* improvement, independent
 of the experimental cubic-symmetry stack and applicable before the mainline
 complex CSR conversion. Default behavior is unchanged.
@@ -114,13 +121,13 @@ the same original/CSR/release, real/complex/tensor, `-O2` versus
 `-Ofast` numerical policies. No PRESTO node, hardware-exclusive
 performance figure, CPC manuscript change or release tag is claimed.
 
-## Long-term engineering option
+## Related direct construction mode
 
-A true *direct-to-CSR streaming constructor* that never holds
-a global padded matrix could further lower the overlap of
-the two representations. That would require refactoring
-the single physical row builder to preserve all source tensor
-terms and their original summation order, with independent
-full-H and physics checks. It is a separate, larger change;
-do not simulate an unavailable peak-RSS improvement by merely
-relabeling this bounded padded allocation.
+The separately optional [direct two-pass CSR constructor](direct-complex-csr-two-pass.md)
+is also integrated into official `main`. It reuses the physical row
+builder and avoids holding a global padded matrix by generating rows in
+fixed batches twice. It requires full caching and both CSR and padded-cache
+release flags; coefficient bounding can additionally reduce its staging
+allocation. This is a separate mechanism from the bounded padded allocation
+described above. Its reported cache-array payload bound must still not be
+interpreted as a measured whole-process peak-RSS reduction.

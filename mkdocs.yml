@@ -1,4 +1,5 @@
 site_name: ED2 Documentation
+site_url: !ENV [READTHEDOCS_CANONICAL_URL, "https://ed2.readthedocs.io/en/latest/"]
 repo_url: https://github.com/QS-Cube/ED2
 
 theme:
@@ -8,6 +9,10 @@ docs_dir: docs
 
 plugins:
   - search
+
+validation:
+  links:
+    anchors: warn
 
 markdown_extensions:
   - admonition
@@ -26,7 +31,6 @@ markdown_extensions:
       
 extra_javascript:
   - javascripts/mathjax.js
-  - https://polyfill.io/v3/polyfill.min.js?features=es6
   - https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js
 
 nav:
@@ -56,4 +60,13 @@ nav:
   - Theory / Algorithms:
       - Overview: theory/algorithms.md
   - Reference:
-      - Citation & Versioning: reference/citation-versioning.md      
+      - Citation & Versioning: reference/citation-versioning.md
+      - Release qualification: reference/release-qualification.md
+      - Validated compiler backends: reference/backend-validation.md
+  - Development notes:
+      - Complex CSR implementation: development/generic-complex-csr-main.md
+      - Typed BLAS/LAPACK interfaces: development/typed-blas-lapack-main.md
+      - Coefficient-certified cache capacity: development/coefficient-certified-cache-cap-main.md
+      - Optional padded-cache release: development/csr-release-padded-main.md
+      - Direct two-pass CSR construction: development/direct-complex-csr-two-pass.md
+      - Full-cache H-action scratch allocation: development/lazy-matvec-scratch-main.md

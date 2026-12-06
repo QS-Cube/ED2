@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 title: "ED2 (QS³-ED2): Exact Diagonalization for Quantum Spin Systems"
-message: "If you use this software, please cite it as described below."
+message: "Please cite ED2 (QS³-ED2) version 1.0.0 after its release is published; cite the full Git commit for unreleased work and retain the exact source revision."
 type: software
 
 authors:
@@ -14,6 +14,10 @@ authors:
 repository-code: "https://github.com/QS-Cube/ED2"
 url: "https://ed2.readthedocs.io"
 
+# First versioned software release: verify that v1.0.0 was actually published.
+version: 1.0.0
+date-released: 2026-11-20
+
 license: MIT
 
 keywords:
@@ -22,6 +26,3 @@ keywords:
   - many-body physics
   - computational physics
 
-version: "0.1.0"
-
-date-released: "2026-01-01"

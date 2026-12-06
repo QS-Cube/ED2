@@ -1,17 +1,69 @@
 # Hamiltonian caching, performance, and memory
 
-This guide describes **general features of the current development
-`ueda1984/ED2` main branch**. The public Read the Docs site is built
-from [QS-Cube/ED2](https://github.com/QS-Cube/ED2); changes available
-only in a fork are **not available in the official executable** until
-the upstream project merges and publishes them. Always check your
-executable's source commit before enabling an option.
+This guide describes general caching features integrated into the
+official [QS-Cube/ED2](https://github.com/QS-Cube/ED2) `main` branch
+via [PR #1](https://github.com/QS-Cube/ED2/pull/1) on 19 November 2026.
+These options are **disabled by default**. Tagged releases, previously
+built executables, and deployed documentation may lag upstream `main`;
+check the executable's source commit before enabling an option.
 
-No optimization listed below changes the physical Hamiltonian.
+These cache options preserve the Hamiltonian action of the corresponding
+physical row generator. They do not validate the input model or correct an
+invalid symmetry projection.
 Most controls are intentionally **off by default**; explicit opt-in
 and a suitable verification run are recommended. A valid spatial
 symmetry must commute with the entire Hamiltonian, including all
 oriented DM couplings and fields.
+
+## Symmetry-basis preparation (development branch)
+
+The generic basis optimization retains the six input permutation slots and the
+existing ordered-word enumeration, colexicographic representative convention,
+normalization and first-minimizing-word convention. It does not introduce a
+cubic-specific symmetry interface. It includes:
+
+- inverse-generator rejection of nonrepresentative candidates;
+- streaming enumeration of bounded occupations with ordered chunk assembly;
+- maximum-image screening and prefix lower bounds for exact pruning of
+  ordered symmetry words;
+- a bounded prefix-word bitset index for inputs with weak site-order bounds.
+
+The current development implementation uses these controls independently of
+Hamiltonian cache settings:
+
+| Environment variable | Default | Choices / purpose |
+| --- | --- | --- |
+| `ED2_BASIS_PREFILTER` | `1` | `0` disables inverse-image screening |
+| `ED2_BASIS_ENGINE` | `stream` | `legacy` selects the earlier allocator |
+| `ED2_BASIS_KERNEL` | `screened` | `reference`, `screened`, `ordered`, `powers` |
+| `ED2_SYMMETRY_ENGINE` | `auto` | `reference`, `pruned`, `indexed`, `auto` |
+| `ED2_BASIS_CHUNK` | automatic | Positive integer override for streaming chunk size |
+
+The `reference` symmetry engine retains the previous v2 word-search kernel;
+it does not independently switch off the streaming allocator or prefilter.
+For exact word pruning, the declared generator periods must close and each
+permutation must fix padding site zero. Automatic dispatch bounds prefix-index
+storage at 64 MiB and the prefix length at 4096 words, and falls back when the
+index is unsuitable. The selected strategy is printed as
+`ED2_SYMMETRY_STRATEGY`. The performance heuristic is not an assertion that
+one strategy is fastest for all inputs.
+
+The bounded-composition tables use 64-bit counts, while representative
+indices and the BLAS/LAPACK interface retain default-integer (LP64) indexing.
+The raw basis dimension must fit that index range. This change is not general
+support for arbitrarily large Hilbert spaces or unbounded group order.
+
+For a GNU Fortran regression of representative ranks, occupation lists,
+normalization and symmetry-word indices against independent enumeration, run:
+
+```bash
+python3 tests/audit_basis_symmetry.py --fc gfortran
+```
+
+The test covers mixed local capacities, zero-capacity sites, complex phases,
+empty sectors, noncommuting cubic generators, relabelled sites, parallel
+execution and repeated setup. Numerical agreement does not by itself certify
+that user-supplied symmetry operations preserve a particular Hamiltonian.
 
 ## Check the basic run first
 
@@ -39,7 +91,7 @@ variables:
 | Setting | Meaning | Caution |
 | --- | --- | --- |
 | `wk_dim=-1` | Cache the entire projected Hamiltonian | May require considerable memory |
-| `wk_dim=1` or another smaller positive integer | Cache only the specified initial rows and calculate the remainder on demand | CSR options requiring a full cache are incompatible |
+| `wk_dim=0` or a smaller positive integer | Cache no rows or only the specified initial rows, and calculate the remainder on demand | CSR options requiring a full cache are incompatible |
 | `MNTE=-1` | Automatically choose the historical conservative row capacity | Often overallocates when most transition coefficients vanish |
 | `MNTE>=0` | Explicit number of non-diagonal transition slots per row | Too small can terminate with `MNTE is too small` |
 
@@ -49,9 +101,9 @@ the dimension of the cached matrix.
 
 ## Generic optional cache controls
 
-The following environment variables are available in the **fork
-development main as of 19 November 2026**, not necessarily in
-the official QS-Cube release.
+The following environment variables are available in the **official
+upstream `main` source as of 19 November 2026**. Do not assume an older
+tagged release or an existing executable includes them.
 
 | Environment variable | Effect | Conditions and tradeoff |
 | --- | --- | --- |
@@ -60,8 +112,10 @@ the official QS-Cube release.
 | `ED2_CSR_RELEASE_PADDED_CACHE=1` | Releases the original padded arrays **after** successful CSR construction | Requires complex CSR. Reduces long-lived cache payload; the old arrays cannot be read by external clients afterwards. Does **not** reduce the initial construction peak |
 | `ED2_CSR_DIRECT_BUILD=1` | Builds exact ordered complex CSR directly in **two physical row-generation passes**, using 64-row staging batches rather than a complete padded matrix | Requires both CSR and release flags, and a full cache. Uses less simultaneous cache-array payload but computes each row twice; may be slower during initialization |
 
-All flags are omitted/zero by default. Invalid values or incompatible
-prerequisites are rejected. **`ED2_CSR_DIRECT_BATCH_ROWS` is not
+All flags are omitted/zero by default. In the iterative cache path
+(`ALG=1` or `ALG=2`), invalid values or incompatible prerequisites are rejected.
+The dense solver (`ALG=3`) does not use or validate these cache options.
+An unrelated or misspelled environment-variable name is not checked. **`ED2_CSR_DIRECT_BATCH_ROWS` is not
 included in this main-branch interface**; batch-size tuning is a
 separate experimental PR and must not be documented as an available
 release feature.
@@ -92,13 +146,15 @@ width = 1 + 2*NO_one + 8*NO_two
 
 This is a capacity bound on *possible transition records*, not the
 number of physically nonzero matrix elements. The coefficient-based
-bound reduces the row allocation based on exactly zero operator
-channels. It retains the original coefficients and transition order.
+bound reduces the row allocation using the physical row generator's existing
+coefficient condition `abs(c)>1e-15`. It retains the same coefficients and
+transition order. This is not a claim that every nonzero real-number coupling
+is retained: the physical generator already has that absolute cutoff.
 
 The compressed CSR form stores a one-based row pointer array plus
 ordered target indices and complex coefficients. Stored zero
-coefficients are retained: the optimization **does not apply a
-numerical threshold** or reorder the Hamiltonian action.
+coefficients are retained: CSR conversion **does not add a drop tolerance**
+or reorder the Hamiltonian action.
 
 Direct two-pass CSR prints a marker like
 
@@ -137,7 +193,7 @@ then an explicitly stated numerical tolerance, **not** unconditional
 bitwise reproducibility. The direct CSR and CSR-release variants
 are tested separately to ensure no terms were omitted.
 
-Relevant reproducibility tests in the development fork include:
+Reproducibility tests maintained in the upstream repository include:
 
 ```bash
 make check
@@ -150,11 +206,15 @@ workload**. On ordinary CI machines, the project runs the lighter
 historical ex1–ex8 cases independently; do not describe the complete
 `make check-long` suite as a short smoke test.
 
-For scientific work, inspect eigensolver residuals and compare
+For scientific work, inspect the printed eigensolver residual norms and
+independently verify representative cases, then compare
 independent small-system spectra, including nonzero DM models.
-For numerical proof, the fork tests check **two independent complex
+The repository's native tests check **two independent complex
 input vectors and the complete output bit patterns**, plus
-independently constructed dense Hamiltonians for small systems.
+dense Hamiltonians assembled by a separate ED2 routine for small systems.
+That cross-path agreement is useful, but both paths share model conventions;
+an independent spin-matrix construction is also needed to validate those
+conventions.
 
 ## Which option should I select?
 
