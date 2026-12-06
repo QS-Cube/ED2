@@ -12,7 +12,8 @@ import os
 from pathlib import Path
 import struct
 import subprocess
-import sys
+
+from native_checkpoint import checkpoint_layout
 
 
 OUTPUTS = ('eigenvalues.dat', 'local_mag.dat', 'two_body_cf_xyz.dat',
@@ -58,18 +59,6 @@ def read_numbers(path):
     return [float(x.replace('D', 'E')) for x in path.read_text().split()]
 
 
-def checkpoint_marker_size(data):
-    # GNU and Intel default native sequential unformatted records use a
-    # four-byte marker; accept eight-byte markers without fabricating a file.
-    payload_size = 4 * 16  # Four complex binary64 coefficients in this model.
-    for size in (4, 8):
-        if (len(data) == payload_size + 2 * size
-                and int.from_bytes(data[:size], sys.byteorder, signed=True) == payload_size
-                and data[-size:] == data[:size]):
-            return size
-    raise AssertionError('Unrecognized native checkpoint record layout')
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--exe', type=Path, required=True)
@@ -88,7 +77,7 @@ def main():
         if not values or not all(math.isfinite(x) for x in values):
             raise AssertionError(f'Finite control produced invalid {filename}')
     wave = (seed / 'wf1.bin').read_bytes()
-    marker = checkpoint_marker_size(wave)
+    coefficient_offset = checkpoint_layout(wave, 4)['payload_offset']
     energy = (seed / 'energy.dat').read_bytes()
     results.append(dict(name=seed.name, status='PASS', returncode=status))
 
@@ -238,7 +227,7 @@ def main():
             prepare(work, algorithm=1, restart=True)
             checkpoint(work)
             data = bytearray(wave)
-            offset = marker + (0 if component == 'real' else 8)
+            offset = coefficient_offset + (0 if component == 'real' else 8)
             data[offset:offset + 8] = struct.pack('=d', value)
             (work / 'wf1.bin').write_bytes(data)
             reject(work, 'Saved wavefunction contains a nonfinite coefficient')
@@ -253,7 +242,7 @@ def main():
         prepare(work, algorithm=1, restart=True)
         checkpoint(work)
         if kind == 'truncated-wavefunction':
-            (work / 'wf1.bin').write_bytes(wave[:marker + 8])
+            (work / 'wf1.bin').write_bytes(wave[:coefficient_offset + 8])
         elif kind == 'missing-wavefunction':
             (work / 'wf1.bin').unlink()
         else:

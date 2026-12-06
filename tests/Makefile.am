@@ -5,7 +5,7 @@ TESTS = test_ex1.sh
 TESTS_ENVIRONMENT = TOP_SRCDIR="$(abs_top_srcdir)" TOP_BUILDDIR="$(abs_top_builddir)"
 EXTRA_DIST = test_ex1.sh test_common.sh \
              test_common_strict.sh check_eigenvalues.awk \
-             audit_physics_regression.py audit_runtime_regression.py \
+             audit_physics_regression.py audit_runtime_regression.py native_checkpoint.py \
              audit_wavefunction_io.f90 audit_basis_driver.f90 \
              audit_basis_symmetry.py audit_basis_symmetry_driver.f90 \
              lex_basis/validate_v4.py lex_basis/basis_driver.f90 \

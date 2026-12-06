@@ -11,10 +11,11 @@ import itertools
 import json
 import os
 from pathlib import Path
-import struct
 import subprocess
 
 import numpy as np
+
+from native_checkpoint import checkpoint_payload
 
 
 def spin_ops(s):
@@ -244,10 +245,7 @@ def zero_hamiltonian(exe, root, algorithm, threads):
             vectors = []
             for index in range(1, len(energies) + 1):
                 raw = (work / f'wf{index}.bin').read_bytes()
-                nbytes = struct.unpack('=i', raw[:4])[0]
-                assert nbytes == 36 * 16 and len(raw) == nbytes + 8
-                assert struct.unpack('=i', raw[-4:])[0] == nbytes
-                vector = np.frombuffer(raw[4:-4], dtype=np.complex128)
+                vector = np.frombuffer(checkpoint_payload(raw, 36), dtype=np.complex128)
                 assert np.all(np.isfinite(vector))
                 vectors.append(vector)
             vectors = np.column_stack(vectors)
