@@ -65,6 +65,25 @@ empty sectors, noncommuting cubic generators, relabelled sites, parallel
 execution and repeated setup. Numerical agreement does not by itself certify
 that user-supplied symmetry operations preserve a particular Hamiltonian.
 
+## Certified lexicographic representatives (development)
+
+The development source adds `ED2_REPRESENTATIVE=lex`. This selects ascending
+lexicographic representatives, certifies the permutation group and character,
+and uses point stabilizers plus anchored candidate enumeration. The default
+`ED2_REPRESENTATIVE=colex` preserves the existing v3 coordinates.
+
+The same six permutation files describe either mode. The lex certificate
+supports transitive and nontransitive actions, mixed occupation caps, number
+intervals and arbitrary site labels. Input words cover the group uniformly,
+and characters and local caps are checked during preparation. Group setup
+and table memory are printed along with the candidate count.
+
+Choose the mode by measuring complete basis and application time for the
+intended input. New wavefunction files bind each vector to its exact basis;
+colex and lex vectors are related by a permutation and character phases.
+See [the algorithm, validation and checkpoint format](../development/certified-lex-basis.md)
+for the precise convention and resource bounds.
+
 ## Check the basic run first
 
 Start from a known working input deck:

@@ -1,0 +1,61 @@
+name: Certified lex basis and physical equivalence
+
+on:
+  pull_request:
+    paths:
+      - 'source/**'
+      - 'tests/lex_basis/**'
+      - 'tests/audit_basis_symmetry*'
+      - '.github/workflows/certified-lex-basis.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'source/**'
+      - 'tests/lex_basis/**'
+      - '.github/workflows/certified-lex-basis.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  certified-lex:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        gnu: [13, 14]
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install GNU Fortran and independent eigensolver reference
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y gfortran-${{ matrix.gnu }} python3-numpy
+      - name: Recover the verified colex v3 source baseline
+        run: |
+          mkdir -p "$RUNNER_TEMP/frozen-v3"
+          for file in input_param.f90 state_lists.f90 ham2vec.f90; do
+            git show "8a5ebf26f40658ea7e6656d57b26e450c2bed336:source/$file" > "$RUNNER_TEMP/frozen-v3/$file"
+          done
+      - name: Exhaustive group, basis, phases, all matrix paths and checkpoint guards
+        run: |
+          python3 -B tests/lex_basis/validate_v4.py \
+            --source "$PWD/source" --baseline-source "$RUNNER_TEMP/frozen-v3" \
+            --out "$RUNNER_TEMP/lex-validation" --fc gfortran-${{ matrix.gnu }}
+      - name: Preserve the existing ordered-word contract
+        run: python3 -B tests/audit_basis_symmetry.py --fc gfortran-${{ matrix.gnu }}
+      - name: Upload the exact validation record
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: certified-lex-gnu-${{ matrix.gnu }}
+          path: |
+            ${{ runner.temp }}/lex-validation/audit.json
+            ${{ runner.temp }}/lex-validation/cases.json
+            ${{ runner.temp }}/lex-validation/source_snapshot/

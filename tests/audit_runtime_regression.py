@@ -36,9 +36,9 @@ def main():
     results = []
     for name, sources in (
         ('io', ['source/input_param.f90', 'tests/audit_wavefunction_io.f90']),
-        ('basis', ['source/input_param.f90', 'source/state_lists.f90',
+        ('basis', ['source/input_param.f90', 'source/lex_symmetry.f90', 'source/state_lists.f90',
                    'tests/audit_basis_driver.f90']),
-        ('multivector_lm', ['source/input_param.f90', 'source/state_lists.f90',
+        ('multivector_lm', ['source/input_param.f90', 'source/lex_symmetry.f90', 'source/state_lists.f90',
                             'source/ham2vec.f90', 'source/get_expectation_values.f90',
                             'tests/audit_multivector_local_mag.f90']),
     ):

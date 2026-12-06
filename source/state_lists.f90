@@ -1,5 +1,7 @@
 module state_lists
   use iso_fortran_env, only: int64
+  use lex_symmetry, only: lex_prepare, lex_reset, lex_ready, lex_orbit_min, lex_canonical, lex_weight, &
+    lex_group_order, lex_word_count, lex_table_bytes, lex_setup_seconds
   implicit none
   integer(int64), allocatable :: cum_ltd_rep_combination(:,:)
   integer(int64), allocatable :: ltd_rep_combination(:,:)
@@ -38,7 +40,55 @@ module state_lists
   logical, private, save :: symmetry_index_enabled=.false.
   private :: prepare_symmetry_index, symmetry_mask_intersection
   private :: indexed_representative_SQ, indexed_checkstate_SQ
+  ! Representative convention is selected once on the serial setup path.
+  logical, private, save :: basis_lex_enabled = .false.
+  private :: allocate_lists_omp_SQ_lex, lex_candidate_tables, lex_candidate_unrank, lex_candidate_next
 contains
+
+  subroutine prepare_representative_convention()
+    use input_param, only: NOS,L1,L2,L3,L4,L5,L6,M1,M2,M3,M4,M5,M6, &
+      shift_1,shift_2,shift_3,shift_4,shift_5,shift_6,local_NODmax,representative_convention
+    character(len=32) :: option
+    character(len=256) :: reason
+    integer :: status
+    integer, allocatable :: generators(:,:)
+    logical :: ok
+    call lex_reset()
+    basis_lex_enabled=.false.
+    representative_convention='colex-v1'
+    call get_environment_variable('ED2_REPRESENTATIVE',option,status=status)
+    if(status==1)then
+      option='colex'
+    else if(status/=0)then
+      error stop 'Cannot read ED2_REPRESENTATIVE; use colex or lex'
+    end if
+    select case(trim(adjustl(option)))
+    case('colex')
+      write(*,'(a)')'ED2_REPRESENTATIVE colex'
+      write(*,'(a)')'ED2_BASIS_CONVENTION colex-v1'
+    case('lex')
+      allocate(generators(0:NOS,6))
+      generators(:,1)=shift_1; generators(:,2)=shift_2; generators(:,3)=shift_3
+      generators(:,4)=shift_4; generators(:,5)=shift_5; generators(:,6)=shift_6
+      call lex_prepare(NOS,generators,[L1,L2,L3,L4,L5,L6],[M1,M2,M3,M4,M5,M6],local_NODmax,ok,reason)
+      deallocate(generators)
+      if(.not.ok)then
+        write(*,'(a)')'ED2_LEX_CERTIFICATE failed: '//trim(reason)
+        error stop 'Requested lex representative convention could not be certified'
+      end if
+      basis_lex_enabled=.true.
+      representative_convention='lex-v1'
+      write(*,'(a)')'ED2_REPRESENTATIVE lex'
+      write(*,'(a)')'ED2_BASIS_CONVENTION lex-v1'
+      write(*,'(a,i0,a,i0,a,i0)')'ED2_LEX_CERTIFICATE group=',lex_group_order, &
+        ' words=',lex_word_count,' table_bytes=',lex_table_bytes
+      write(*,'(a,i0)')'ED2_LEX_GROUP_ORDER ',lex_group_order
+      write(*,'(a,i0)')'ED2_LEX_TABLE_BYTES ',lex_table_bytes
+      write(*,'(a,es24.15)')'ED2_LEX_SETUP_SECONDS ',lex_setup_seconds
+    case default
+      error stop 'ED2_REPRESENTATIVE must be colex or lex'
+    end select
+  end subroutine prepare_representative_convention
 
   subroutine prepare_basis_prefilter()
     use input_param, only: NOS,L1,L2,L3,L4,L5,L6,shift_1,shift_2,shift_3,shift_4,shift_5,shift_6
@@ -711,6 +761,11 @@ contains
     complex(8) :: coef
     integer :: i1,i2,i3,i4,i5,i6,l,count,inverse_index,largest
     real(8) :: p1, p2, p3, p4, p5
+    if(basis_lex_enabled)then
+      np=n
+      call lex_weight(n,ro)
+      return
+    end if
     if(.not.symmetry_index_enabled.and..not.any(symmetry_bound_active))then
       call reference_checkstate_occupation_SQ(n,np,ro,NODmax,pk1,pk2,pk3,pk4,pk5,pk6)
       return
@@ -853,7 +908,7 @@ contains
     integer :: a(*), o(*), first, last
     integer :: x, t8, i, j
     integer :: t
-    x = a( (first+last) / 2 )
+    x = a( first + (last-first) / 2 )
     i = first
     j = last
     do
@@ -876,6 +931,11 @@ contains
   subroutine allocate_lists_omp_SQ
     character(len=32) :: engine
     integer :: option_status
+    call prepare_representative_convention()
+    if(basis_lex_enabled)then
+      call allocate_lists_omp_SQ_lex()
+      return
+    end if
     engine = 'stream'
     call get_environment_variable('ED2_BASIS_ENGINE',engine,status=option_status)
     if(option_status==1)then
@@ -1200,6 +1260,306 @@ contains
     THS=a
   end subroutine allocate_lists_omp_SQ_stream
 
+  subroutine lex_candidate_tables(caps,number,limit,dp,next_site,lowest)
+    integer, intent(in) :: caps(0:),number
+    integer(int64), intent(in) :: limit
+    integer(int64), allocatable, intent(out) :: dp(:,:)
+    integer, allocatable, intent(out) :: next_site(:),lowest(:)
+    integer :: nsites,s,k,q,used,take,next_active,allocation_status
+    integer(int64) :: count,bytes
+    nsites=ubound(caps,1)
+    ! Saturation is sufficient for unranking: every requested ordinal is at
+    ! most the raw dimension. It also avoids overflow in unused middle rows.
+    if(int(nsites,int64)+2_int64> &
+      (256_int64*1024_int64*1024_int64)/(8_int64*(int(number,int64)+1_int64))) &
+      error stop 'Lex candidate counting table exceeds 256 MiB'
+    bytes=8_int64*(int(nsites,int64)+2_int64)*(int(number,int64)+1_int64)
+    allocate(dp(-1:nsites,0:number),next_site(0:nsites),lowest(number),stat=allocation_status)
+    if(allocation_status/=0)error stop 'Lex candidate table allocation failed'
+    dp=0_int64
+    dp(-1,0)=1_int64
+    do s=0,nsites
+      do k=0,number
+        count=0_int64
+        do q=0,min(caps(s),k)
+          count=min(limit,count+dp(s-1,k-q))
+        end do
+        dp(s,k)=count
+      end do
+    end do
+    next_active=0
+    do s=nsites,0,-1
+      next_site(s)=next_active
+      if(caps(s)>0)next_active=s
+    end do
+    used=0
+    lowest=0
+    do s=0,nsites
+      take=min(caps(s),number-used)
+      if(take>0)lowest(used+1:used+take)=s
+      used=used+take
+      if(used==number)exit
+    end do
+  end subroutine lex_candidate_tables
+
+  subroutine lex_candidate_unrank(ordinal,caps,number,dp,n)
+    integer, intent(in) :: ordinal,caps(0:),number
+    integer(int64), intent(in) :: dp(-1:,0:)
+    integer, intent(out) :: n(number)
+    integer :: s,k,q,last
+    integer(int64) :: rest,block
+    rest=int(ordinal,int64)
+    k=number
+    do s=ubound(caps,1),0,-1
+      do q=0,min(caps(s),k)
+        block=dp(s-1,k-q)
+        if(rest<=block)exit
+        rest=rest-block
+      end do
+      if(q>min(caps(s),k))error stop 'Lex candidate unranking exceeded the class dimension'
+      last=k
+      k=k-q
+      if(q>0)n(k+1:last)=s
+    end do
+    if(k/=0.or.rest/=1_int64)error stop 'Lex candidate unranking ended outside the class'
+  end subroutine lex_candidate_unrank
+
+  subroutine lex_candidate_next(n,number,caps,next_site,lowest,advanced)
+    integer, intent(in) :: number,caps(0:),next_site(0:),lowest(number)
+    integer, intent(inout) :: n(number)
+    logical, intent(out) :: advanced
+    integer :: position,candidate,suffix_count,k
+    advanced=.false.
+    do position=1,number
+      candidate=next_site(n(position))
+      if(candidate==0)cycle
+      if(position<number)then
+        if(candidate>n(position+1))cycle
+      end if
+      suffix_count=0
+      do k=position+1,number
+        if(n(k)/=candidate)exit
+        suffix_count=suffix_count+1
+      end do
+      if(suffix_count>=caps(candidate))cycle
+      n(position)=candidate
+      if(position>1)n(1:position-1)=lowest(1:position-1)
+      advanced=.true.
+      return
+    end do
+  end subroutine lex_candidate_next
+
+  subroutine allocate_lists_omp_SQ_lex()
+    use input_param, only: NOS,NODmin,NODmax,local_NODmax,THS,list_s,list_r
+    use omp_lib
+    integer :: raw_dimension,anchor,site,number,candidate_dimension,chunk_size,nchunks
+    integer :: c,first,last,i,k,used,capacity,new_capacity,allocation_status,option_status,read_status
+    integer :: total_used,total_capacity,new_total_capacity,added,insert_position
+    integer(int64) :: count,candidate_count,requested_chunks,limit
+    integer(int64), allocatable :: dp(:,:)
+    integer, allocatable :: caps(:),next_site(:),lowest(:),offset(:)
+    integer, allocatable :: n(:),remaining(:),buffer_rank(:),grown_rank(:),all_rank(:),order(:)
+    real(8), allocatable :: buffer_weight(:),grown_weight(:),all_weight(:)
+    real(8) :: weight,start_seconds
+    logical :: advanced,explicit_chunk
+    character(len=32) :: option
+    type(basis_chunk_store), allocatable :: chunks(:)
+    if(.not.lex_ready)error stop 'Lex representative engine has not been prepared'
+    if(THS<1)error stop 'Representative construction requires a nonempty space'
+    raw_dimension=THS
+    limit=int(raw_dimension,int64)+1_int64
+    number=max(0,NODmax-1)
+    start_seconds=omp_get_wtime()
+    total_used=0
+    total_capacity=0
+    candidate_count=0_int64
+    explicit_chunk=.false.
+    call get_environment_variable('ED2_BASIS_CHUNK',option,status=option_status)
+    if(option_status==0)then
+      read(option,*,iostat=read_status)chunk_size
+      if(read_status/=0)error stop 'ED2_BASIS_CHUNK must be a positive integer'
+      if(chunk_size<1)error stop 'ED2_BASIS_CHUNK must be a positive integer'
+      explicit_chunk=.true.
+    else if(option_status/=1)then
+      error stop 'Cannot read ED2_BASIS_CHUNK'
+    end if
+    if(lex_group_order==1_int64)then
+      ! The certificate proves every supplied word acts as identity with
+      ! trivial character. Every raw state is its own lex representative,
+      ! and sqrt(d^2 |G| |G_state|) is exactly the input word count.
+      allocate(list_s(raw_dimension),list_r(raw_dimension),stat=allocation_status)
+      if(allocation_status/=0)error stop 'Lex identity basis allocation failed'
+      !$omp parallel do if(raw_dimension>4096) private(i)
+      do i=1,raw_dimension
+        list_s(i)=i
+        list_r(i)=dble(lex_word_count)
+      end do
+      !$omp end parallel do
+      write(*,'(a)')'ED2_LEX_BASIS_STRATEGY identity'
+      write(*,'(a,i0)')'ED2_LEX_CANDIDATES ',raw_dimension
+      write(*,'(a,i0,a,i0,a,i0)')'ED2_LEX_CANDIDATE_COUNTS raw=',raw_dimension, &
+        ' anchored=',raw_dimension,' representatives=',raw_dimension
+      write(*,'(a,es24.15)')'ED2_LEX_ENUM_SECONDS ',omp_get_wtime()-start_seconds
+      return
+    end if
+    allocate(all_rank(0),all_weight(0),caps(0:NOS))
+    ! Vacuum is not assigned to any positive anchor class.
+    if(NODmin==0)then
+      allocate(n(NODmax))
+      n=0
+      call lex_weight(n,weight)
+      candidate_count=1_int64
+      if(weight>1.0d-15)then
+        deallocate(all_rank,all_weight)
+        allocate(all_rank(1),all_weight(1))
+        all_rank(1)=inv_list(n,NODmax)
+        all_weight(1)=weight
+        total_capacity=1
+        total_used=1
+      end if
+      deallocate(n)
+    end if
+    if(NODmax>0)then
+    do anchor=1,NOS
+      if(lex_orbit_min(anchor)/=anchor.or.local_NODmax(anchor)==0)cycle
+      ! The lex minimum contains its least occupied site-orbit minimum.
+      ! Remove one compulsory anchor token and enumerate the remaining
+      ! bounded multiset. All lower point orbits are absent from this class.
+      caps(0)=NODmax-NODmin
+      do site=1,NOS
+        caps(site)=0
+        if(lex_orbit_min(site)>=anchor)caps(site)=local_NODmax(site)
+      end do
+      caps(anchor)=caps(anchor)-1
+      call lex_candidate_tables(caps,number,limit,dp,next_site,lowest)
+      count=dp(NOS,number)
+      if(count>int(raw_dimension,int64))error stop 'Lex anchor class exceeds the raw dimension'
+      if(count==0_int64)then
+        deallocate(dp,next_site,lowest)
+        cycle
+      end if
+      candidate_dimension=int(count)
+      candidate_count=candidate_count+count
+      if(candidate_count>int(raw_dimension,int64))error stop 'Lex anchor classes overlap or exceed the raw dimension'
+      if(.not.explicit_chunk)then
+        requested_chunks=max(1_int64,8_int64*int(omp_get_max_threads(),int64))
+        chunk_size=int(min(16384_int64,max(1_int64,(count+requested_chunks-1_int64)/requested_chunks)))
+      else
+        read(option,*,iostat=read_status)chunk_size
+      end if
+      chunk_size=min(chunk_size,candidate_dimension)
+      nchunks=1+(candidate_dimension-1)/chunk_size
+      if(nchunks>1048576)error stop 'Too many lex chunks: increase ED2_BASIS_CHUNK'
+      allocate(chunks(nchunks),offset(0:nchunks),stat=allocation_status)
+      if(allocation_status/=0)error stop 'Lex candidate chunk allocation failed'
+      !$omp parallel if(candidate_dimension>512) private(n,remaining,buffer_rank,buffer_weight,grown_rank,grown_weight, &
+      !$omp c,first,last,i,k,used,capacity,new_capacity,weight,advanced,allocation_status,insert_position)
+      capacity=min(256,chunk_size)
+      allocate(n(NODmax),remaining(number),buffer_rank(capacity),buffer_weight(capacity),stat=allocation_status)
+      if(allocation_status/=0)error stop 'Lex candidate thread workspace allocation failed'
+      !$omp do schedule(dynamic,1)
+      do c=1,nchunks
+        first=(c-1)*chunk_size+1
+        last=int(min(int(candidate_dimension,int64),int(first,int64)+int(chunk_size,int64)-1_int64))
+        call lex_candidate_unrank(first,caps,number,dp,remaining)
+        used=0
+        do i=first,last
+          insert_position=1
+          do k=1,number
+            if(remaining(k)>anchor)exit
+            insert_position=insert_position+1
+          end do
+          if(insert_position>1)n(1:insert_position-1)=remaining(1:insert_position-1)
+          n(insert_position)=anchor
+          if(insert_position<=number)n(insert_position+1:NODmax)=remaining(insert_position:number)
+          call lex_weight(n,weight)
+          if(weight>1.0d-15)then
+            if(used==capacity)then
+              new_capacity=int(min(int(chunk_size,int64),2_int64*int(capacity,int64)))
+              if(new_capacity<=capacity)error stop 'Lex retained buffer exceeds the chunk dimension'
+              allocate(grown_rank(new_capacity),grown_weight(new_capacity),stat=allocation_status)
+              if(allocation_status/=0)error stop 'Lex candidate buffer growth failed'
+              grown_rank(1:used)=buffer_rank(1:used)
+              grown_weight(1:used)=buffer_weight(1:used)
+              call move_alloc(grown_rank,buffer_rank)
+              call move_alloc(grown_weight,buffer_weight)
+              capacity=new_capacity
+            end if
+            used=used+1
+            buffer_rank(used)=inv_list(n,NODmax)
+            buffer_weight(used)=weight
+          end if
+          if(i<last)then
+            call lex_candidate_next(remaining,number,caps,next_site,lowest,advanced)
+            if(.not.advanced)error stop 'Lex candidate successor ended before the declared class dimension'
+          end if
+        end do
+        chunks(c)%count=used
+        if(used>0)then
+          allocate(chunks(c)%rank(used),chunks(c)%weight(used),stat=allocation_status)
+          if(allocation_status/=0)error stop 'Lex retained chunk allocation failed'
+          chunks(c)%rank=buffer_rank(1:used)
+          chunks(c)%weight=buffer_weight(1:used)
+        end if
+      end do
+      !$omp end do
+      deallocate(n,remaining,buffer_rank,buffer_weight)
+      !$omp end parallel
+      offset(0)=0
+      count=0_int64
+      do c=1,nchunks
+        count=count+int(chunks(c)%count,int64)
+        if(count>int(candidate_dimension,int64))error stop 'Lex retained class exceeds candidate count'
+        offset(c)=int(count)
+      end do
+      if(count+int(total_used,int64)>int(raw_dimension,int64)) &
+        error stop 'Lex representative basis exceeds the raw dimension'
+      added=int(count)
+      if(added+total_used>total_capacity)then
+        new_total_capacity=int(min(int(raw_dimension,int64), &
+          max(int(added+total_used,int64),max(16_int64,2_int64*int(total_capacity,int64)))))
+        allocate(grown_rank(new_total_capacity),grown_weight(new_total_capacity),stat=allocation_status)
+        if(allocation_status/=0)error stop 'Lex representative storage growth failed'
+        grown_rank(1:total_used)=all_rank(1:total_used)
+        grown_weight(1:total_used)=all_weight(1:total_used)
+        call move_alloc(grown_rank,all_rank)
+        call move_alloc(grown_weight,all_weight)
+        total_capacity=new_total_capacity
+      end if
+      !$omp parallel do if(added>4096) private(c)
+      do c=1,nchunks
+        if(chunks(c)%count==0)cycle
+        all_rank(total_used+offset(c-1)+1:total_used+offset(c))=chunks(c)%rank
+        all_weight(total_used+offset(c-1)+1:total_used+offset(c))=chunks(c)%weight
+      end do
+      !$omp end parallel do
+      total_used=total_used+added
+      deallocate(chunks,offset,dp,next_site,lowest)
+    end do
+    end if
+    if(total_used==0)error stop 'THS = 0: the requested symmetry sector is empty'
+    allocate(list_s(total_used),list_r(total_used),order(total_used),stat=allocation_status)
+    if(allocation_status/=0)error stop 'Lex final basis allocation failed'
+    list_s=all_rank(1:total_used)
+    do i=1,total_used
+      order(i)=i
+    end do
+    if(total_used>1)call qsort_w_order(list_s,order,1,total_used)
+    do i=1,total_used
+      list_r(i)=sqrt(all_weight(order(i)))
+    end do
+    if(total_used>1)then
+      if(any(list_s(2:total_used)<=list_s(1:total_used-1))) &
+        error stop 'Lex representative ranks must be distinct and increasing'
+    end if
+    THS=total_used
+    write(*,'(a,i0)')'ED2_LEX_CANDIDATES ',candidate_count
+    write(*,'(a,i0,a,i0,a,i0)')'ED2_LEX_CANDIDATE_COUNTS raw=',raw_dimension, &
+      ' anchored=',candidate_count,' representatives=',total_used
+    write(*,'(a,es24.15)')'ED2_LEX_ENUM_SECONDS ',omp_get_wtime()-start_seconds
+    deallocate(all_rank,all_weight,order,caps)
+  end subroutine allocate_lists_omp_SQ_lex
+
   function list_fly(t,NODmax,NODmin,NOS) result(ni) 
     integer, intent(in) :: t, NODmax, NODmin, NOS
     integer :: s
@@ -1381,7 +1741,14 @@ contains
     integer,intent(inout)::n(NODmax) 
     integer,intent(out) :: t, ell(6)
     integer :: i1,i2,i3,i4,i5,i6,l,largest
+    integer :: lex_image(NODmax)
     integer, allocatable :: nd(:)
+    if(basis_lex_enabled)then
+      call lex_canonical(n,lex_image,ell)
+      n=lex_image
+      t=inv_list(n,NODmax)
+      return
+    end if
     if(.not.symmetry_index_enabled.and..not.any(symmetry_bound_active))then
       call reference_representative_SQ(NODmax,t,ell,n)
       return

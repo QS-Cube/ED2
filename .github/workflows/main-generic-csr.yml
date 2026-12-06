@@ -88,7 +88,7 @@ jobs:
             -o "$RUNNER_TEMP/cpc-blas-contract-driver" \
             tests/cpc_blas_lapack_contract_driver.f90 \
             source/blas_lapack_interfaces.o source/input_param.o \
-            source/state_lists.o source/ham2vec.o source/eigen_solver.o \
+            source/lex_symmetry.o source/state_lists.o source/ham2vec.o source/eigen_solver.o \
             -llapack -lopenblas
           mkdir -p "$RUNNER_TEMP/cpc-blas-contract"
           ( cd "$RUNNER_TEMP/cpc-blas-contract" && \
@@ -101,7 +101,7 @@ jobs:
           gfortran-${{ matrix.gnu }} -O2 -fopenmp -I source \
             -o "$RUNNER_TEMP/cpc-csr-driver" \
             tests/cpc_csr_matvec_driver.f90 \
-            source/input_param.o source/state_lists.o source/ham2vec.o \
+            source/input_param.o source/lex_symmetry.o source/state_lists.o source/ham2vec.o \
             -llapack -lopenblas
       - name: Compare full H*x bits plus direct dense-H reference on real and complex non-U1 models
         run: |

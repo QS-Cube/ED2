@@ -5,9 +5,13 @@ TESTS = test_ex1.sh
 TESTS_ENVIRONMENT = TOP_SRCDIR="$(abs_top_srcdir)" TOP_BUILDDIR="$(abs_top_builddir)"
 EXTRA_DIST = test_ex1.sh test_common.sh \
              test_common_strict.sh check_eigenvalues.awk \
-             audit_physics_regression.py audit_runtime_regression.py \
+             audit_physics_regression.py audit_runtime_regression.py native_checkpoint.py \
              audit_wavefunction_io.f90 audit_basis_driver.f90 \
              audit_basis_symmetry.py audit_basis_symmetry_driver.f90 \
+             lex_basis/validate_v4.py lex_basis/basis_driver.f90 \
+             lex_basis/lex_driver.f90 lex_basis/provenance_driver.f90 \
+             lex_basis/reinitialize_driver.f90 lex_basis/checkpoint_driver.f90 \
+             lex_basis/README.md \
              audit_multivector_local_mag.f90 \
              verify_ex9.py check_release_metadata.py \
              release_archive_preflight.py test_release_guards.py \

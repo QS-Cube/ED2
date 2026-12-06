@@ -134,7 +134,7 @@ jobs:
             -o "$RUNNER_TEMP/ifx-blas-contract" \
             tests/cpc_blas_lapack_contract_driver.f90 \
             source/blas_lapack_interfaces.o source/input_param.o \
-            source/state_lists.o source/ham2vec.o source/eigen_solver.o
+            source/lex_symmetry.o source/state_lists.o source/ham2vec.o source/eigen_solver.o
           mkdir -p "$RUNNER_TEMP/ifx-blas-output"
           ( cd "$RUNNER_TEMP/ifx-blas-output" && \
             OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \
@@ -162,7 +162,7 @@ jobs:
           ifx -O2 -qopenmp -fp-model precise -qmkl=sequential -I source \
             -o "$RUNNER_TEMP/ifx-csr-driver" \
             tests/cpc_csr_matvec_driver.f90 source/input_param.o \
-            source/state_lists.o source/ham2vec.o
+            source/lex_symmetry.o source/state_lists.o source/ham2vec.o
           python3 -B tests/cpc_csr_main_regression.py \
             --driver "$RUNNER_TEMP/ifx-csr-driver" \
             --output "$RUNNER_TEMP/ifx-csr-proof" \

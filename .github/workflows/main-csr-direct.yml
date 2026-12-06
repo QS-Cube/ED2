@@ -44,7 +44,7 @@ jobs:
           gfortran-${{ matrix.gnu }} -O2 -fopenmp -I source \
             -o "$RUNNER_TEMP/cpc-direct-csr-driver" \
             tests/cpc_csr_matvec_driver.f90 \
-            source/input_param.o source/state_lists.o source/ham2vec.o \
+            source/input_param.o source/lex_symmetry.o source/state_lists.o source/ham2vec.o \
             -llapack -lopenblas
       - name: Checkout exact parent main before Hamiltonian row refactor
         uses: actions/checkout@v4
@@ -91,7 +91,7 @@ jobs:
           gfortran-${{ matrix.gnu }} -Ofast -fopenmp -I source \
             -o "$RUNNER_TEMP/cpc-direct-csr-ofast-driver" \
             tests/cpc_csr_matvec_driver.f90 \
-            source/input_param.o source/state_lists.o source/ham2vec.o \
+            source/input_param.o source/lex_symmetry.o source/state_lists.o source/ham2vec.o \
             -llapack -lopenblas
           python3 -B tests/cpc_csr_direct_build_regression.py \
             --driver "$RUNNER_TEMP/cpc-direct-csr-ofast-driver" \
