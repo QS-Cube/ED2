@@ -186,6 +186,14 @@ ordered target indices and complex coefficients. Stored zero
 coefficients are retained: CSR conversion **does not add a drop tolerance**
 or reorder the Hamiltonian action.
 
+In the current explicit-kind source, row pointers and entry positions are
+64-bit, while target columns and reduced vector lengths remain 32-bit.
+CSR payload is `8*(THS+1)+20*entries` bytes with 128-bit complex coefficients.
+This removes the earlier int32 entry-total ceiling without requiring an
+ILP64 library; checked allocation and vector-size limits still apply. See
+[integer kinds and allocation limits](../development/integer-kinds.md#library-and-allocation-boundaries)
+and the [cubic capacity preflight](../development/presto-capacity.md).
+
 Direct two-pass CSR prints a marker like
 
 ```text
@@ -197,7 +205,7 @@ Hamiltonian-cache arrays**. It is **not** the maximum process resident
 set size (RSS), and excludes basis arrays, OpenMP data, solver
 workspaces, BLAS buffers and allocator overhead.
 
-For an alternating spin-1/2 / spin-1 chain with ten sites
+In the historical int32-offset validation, an alternating spin-1/2 / spin-1 chain with ten sites
 (projected dimension 7,776), a representative local check of
 XYZ/complex-DM Hamiltonians found:
 
@@ -205,6 +213,9 @@ XYZ/complex-DM Hamiltonians found:
 | --- | ---: |
 | Coefficient-bounded padded plus CSR (simultaneous) | 12,731,908 bytes |
 | Direct two-pass CSR with a 64-row staging batch | 3,940,228 bytes |
+
+The current int64 row-pointer array adds 31,108 bytes to each of these
+CSR-containing payloads; this arithmetic adjustment is not a new RSS measurement.
 
 These are **native allocation-accounting results for a specific
 model**, not a claim of a percentage reduction in process peak RSS or

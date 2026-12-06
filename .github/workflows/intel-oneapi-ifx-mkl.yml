@@ -111,7 +111,7 @@ jobs:
           python3 -B tests/verify_ex9.py
           python3 -B tests/test_ex9_legacy_projection.py
 
-      - name: Explicit int64 ranks, LP64 boundaries and checkpoint migration
+      - name: Explicit int64 ranks and CSR offsets, LP64 boundaries and checkpoints
         shell: bash
         run: |
           set -eo pipefail

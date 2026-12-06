@@ -58,7 +58,7 @@ jobs:
             FCFLAGS="-O2 -fopenmp"
           make -j2
           make check
-      - name: Explicit int64 ranks, LP64 boundaries and checkpoint migration
+      - name: Explicit int64 ranks and CSR offsets, LP64 boundaries and checkpoints
         run: |
           python3 -B tests/integer_kinds/validate_rank64.py \
             --fc gfortran-${{ matrix.gnu }} --out "$RUNNER_TEMP/integer-ranks" \
@@ -67,6 +67,8 @@ jobs:
             --fc gfortran-${{ matrix.gnu }} --out "$RUNNER_TEMP/integer-checkpoints"
           python3 -B tests/integer_kinds/validate_cache_bounds.py \
             --fc gfortran-${{ matrix.gnu }} --out "$RUNNER_TEMP/integer-cache-bounds"
+          python3 -B tests/large_capacity/preflight.py --self-test \
+            --out "$RUNNER_TEMP/cubic-capacity-self-test.json"
       - name: Verify development or versioned citation metadata and archived ex9 integrity
         run: |
           metadata_args=()
@@ -150,6 +152,7 @@ jobs:
             ${{ runner.temp }}/integer-ranks/**
             ${{ runner.temp }}/integer-checkpoints/**
             ${{ runner.temp }}/integer-cache-bounds/**
+            ${{ runner.temp }}/cubic-capacity-self-test.json
             ${{ runner.temp }}/csr-main-proof/summary.json
             ${{ runner.temp }}/partial-cache-proof/summary.json
             ${{ runner.temp }}/partial-cache-proof/*/stdout.log

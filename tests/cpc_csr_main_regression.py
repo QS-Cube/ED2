@@ -139,7 +139,7 @@ def check_vectors(driver, root, n, dm, t, timeout):
             assert found, (work, "missing exact memory report")
             entries, nbytes = map(int, found.groups())
             assert entries >= expected_dim
-            assert nbytes == 20 * entries + 4 * (expected_dim + 1)
+            assert nbytes == 20 * entries + 8 * (expected_dim + 1)
         cases.append((matching_inputs(work), sha256(outfile)))
     assert cases[0] == cases[1], (
         "Full complex H-vector bitwise mismatch", n, dm, t, cases)

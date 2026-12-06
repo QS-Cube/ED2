@@ -67,8 +67,9 @@ Direct mode performs:
 3. **Fill pass.** Generate the same 64-row batches a second time
    with the **same physical formulas** and copy all occupied entries
    to their CSR row spans in original row order. Count mismatches,
-   invalid target IDs, allocation errors or 32-bit row-offset
-   overflow fail closed.
+   invalid target IDs, allocation errors, or int64 row-offset/byte-count
+   overflow fail closed. Row-pointer values and retained-entry positions
+   use int64; reduced column numbers retain their int32 LP64 range.
 
 After both passes, `wk_loc` and `wk_ele` are **unallocated** and
 the existing complex CSR H*x action is reused, exactly as in the
@@ -97,8 +98,11 @@ other allocations. Pass 1 only needs row pointers plus one batch;
 pass 2 holds exact CSR plus one batch; therefore B+S bounds the
 simultaneously allocated cache-array payload.
 
-Local GNU14.2 N10 alternating S=1/2,S=1, full Hilbert space
+Historical local GNU14.2 N10 alternating S=1/2,S=1, full Hilbert space
 D=7776, coefficient-bound ON, one thread:
+
+These measurements used int32 row pointers. The current int64-offset layout
+adds `4*(D+1)` bytes to each CSR-containing payload, or 31,108 bytes here.
 
 | Hamiltonian | Existing full padded+CSR maximum payload | Direct CSR cache payload upper bound |
 |---|---:|---:|
