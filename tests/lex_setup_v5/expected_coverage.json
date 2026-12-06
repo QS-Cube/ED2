@@ -1,0 +1,9 @@
+{
+  "executions": 560,
+  "expected_executions": 560,
+  "fixtures": 112,
+  "guard_records": 46,
+  "raw_state_contexts": 7921,
+  "sequence_preparations": 36,
+  "sequence_records": 2
+}

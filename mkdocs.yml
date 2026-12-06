@@ -64,6 +64,8 @@ nav:
       - Release qualification: reference/release-qualification.md
       - Validated compiler backends: reference/backend-validation.md
   - Development notes:
+      - Certified lexicographic basis: development/certified-lex-basis.md
+      - Faster exact lex setup: development/exact-lex-setup-v5.md
       - Complex CSR implementation: development/generic-complex-csr-main.md
       - Typed BLAS/LAPACK interfaces: development/typed-blas-lapack-main.md
       - Coefficient-certified cache capacity: development/coefficient-certified-cache-cap-main.md
