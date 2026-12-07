@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - "docs/**"
+      - "tests/docs_qa/**"
+      - "tests/test_evidence_pipeline.py"
+      - "scripts/evidence/**"
       - "mkdocs.yml"
       - "README.md"
       - "docs/requirements.txt"
@@ -13,6 +16,9 @@ on:
   pull_request:
     paths:
       - "docs/**"
+      - "tests/docs_qa/**"
+      - "tests/test_evidence_pipeline.py"
+      - "scripts/evidence/**"
       - "mkdocs.yml"
       - "README.md"
       - "docs/requirements.txt"
@@ -40,86 +46,78 @@ jobs:
           grep -q 'ED2_CSR_DIRECT_BUILD' "$RUNNER_TEMP/ed2-site/user-guide/performance-and-memory/index.html"
           grep -q 'Lattice- and model-specific optimization tips' "$RUNNER_TEMP/ed2-site/examples/optimization-tips/index.html"
           echo "ED2_MKDOCS_GENERAL_OPTIMIZATION_PAGES_PASS"
-      - name: Verify theory deep links and display equations
+      - name: Verify every local link, legacy anchor and display equation
         run: |
-          python - "$RUNNER_TEMP/ed2-site" <<'PY'
-          from collections import Counter
-          from html.parser import HTMLParser
-          from pathlib import Path
-          from urllib.parse import urljoin
-          import sys
-          
-          class Page(HTMLParser):
-              def __init__(self, path):
-                  super().__init__()
-                  self.ids = Counter()
-                  self.hrefs = set()
-                  self.display_math = 0
-                  self.feed(path.read_text(encoding='utf-8'))
-              def handle_starttag(self, tag, attrs):
-                  attrs = dict(attrs)
-                  if 'id' in attrs:
-                      self.ids[attrs['id']] += 1
-                  if tag == 'a' and attrs.get('href'):
-                      self.hrefs.add(attrs['href'])
-                  if tag == 'div' and 'arithmatex' in (attrs.get('class') or '').split():
-                      self.display_math += 1
-          
-          root = Path(sys.argv[1]) / 'theory'
-          overview = Page(root / 'algorithms' / 'index.html')
-          assert overview.ids['theory-and-algorithms'] == 1
-          sections = {
-              "symmetry-adapted-basis": [
-                  "local-spins-and-occupation-basis",
-                  "spatial-symmetry-projection",
-                  "symmetry-adapted-basis-construction",
-                  "counting-and-labeling-the-retained-product-states",
-                  "orbits-characters-and-normalization",
-                  "representative-conventions",
-                  "site-orbits-and-anchored-lexicographic-candidates",
-                  "exact-canonical-image-search-with-point-stabilizers",
-                  "capacity-and-verification-boundaries",
-              ],
-              "hamiltonian-construction": [
-                  "hamiltonian-conventions",
-                  "matrix-storage-and-multiplication",
-                  "from-local-operators-to-projected-rows",
-                  "padded-row-capacity-and-partial-caching",
-                  "ordered-complex-csr-representation",
-                  "construction-strategies-and-memory-accounting",
-                  "work-and-numerical-equivalence",
-              ],
-              "iterative-solvers": [
-                  "iterative-solvers-and-their-limits",
-                  "lanczos-recurrence-and-ritz-pairs",
-                  "conventional-lanczos-alg1",
-                  "thick-restart-lanczos-alg2",
-                  "stopping-criteria-residuals-and-energy-shifts",
-                  "krylov-closure-and-finite-precision-safeguards",
-                  "vector-storage-and-single-node-capacity",
-                  "background-references",
-              ],
-              "numerical-reproducibility": [
-                  "openmp-and-numerical-reproducibility",
-                  "validate-the-space-and-operator-before-the-eigensolve",
-                  "normalization-residuals-and-truncation",
-                  "comparing-wavefunctions-and-degenerate-eigenspaces",
-                  "mathematical-agreement-versus-bitwise-identity",
-                  "openmp-compiler-and-library-effects",
-                  "validation-layers-and-evidence-scope",
-                  "reproducible-calculations-and-performance-comparisons",
-              ],
-          }
-          display_counts = {"symmetry-adapted-basis":7,"hamiltonian-construction":8,"iterative-solvers":11,"numerical-reproducibility":8}
-          base = 'https://example.invalid/theory/algorithms/'
-          links = {urljoin(base, href) for href in overview.hrefs}
-          for name, anchors in sections.items():
-              page = Page(root / name / 'index.html')
-              for anchor in anchors:
-                  assert overview.ids[anchor] == 1, ('legacy anchor', anchor)
-                  assert page.ids[anchor] == 1, (name, anchor)
-                  assert urljoin(base, '../' + name + '/#' + anchor) in links, ('legacy destination', anchor)
-              assert page.display_math >= display_counts[name], (name, page.display_math, display_counts[name])
-          print('ED2_THEORY_SECTION_COMPATIBILITY_PASS', sum(map(len, sections.values())))
-          print('ED2_THEORY_DISPLAY_MATH_PASS', sum(display_counts.values()))
-          PY
+          python -B tests/docs_qa/test_site_links.py
+          python tests/docs_qa/check_site.py \
+            --site "$RUNNER_TEMP/ed2-site" \
+            --json-out "$RUNNER_TEMP/docs-static.json"
+      - name: Preserve static documentation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ed2-docs-static-evidence
+          path: ${{ runner.temp }}/docs-static.json
+          if-no-files-found: warn
+          retention-days: 30
+
+  browser-docs:
+    name: Local documentation rendering with pinned MathJax
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install browser and pinned documentation dependencies
+        run: |
+          python -m pip install -r docs/requirements.txt 'playwright==1.62.0'
+          python -m playwright install --with-deps chromium
+          npm install --prefix "$RUNNER_TEMP/ed2-docs-browser" --ignore-scripts --no-audit --no-fund mathjax@3.2.2
+      - name: Render theory and applications, then check mobile navigation
+        run: |
+          mkdocs build --strict --site-dir "$RUNNER_TEMP/ed2-site"
+          python tests/docs_qa/check_browser.py \
+            --site "$RUNNER_TEMP/ed2-site" \
+            --mathjax-es5 "$RUNNER_TEMP/ed2-docs-browser/node_modules/mathjax/es5" \
+            --json-out "$RUNNER_TEMP/docs-browser.json"
+      - name: Preserve browser validation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ed2-docs-browser-evidence
+          path: ${{ runner.temp }}/docs-browser.json
+          if-no-files-found: warn
+          retention-days: 30
+
+  evidence-figures:
+    name: Audited evidence tables and publication figure generation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install the figure renderer
+        run: python -m pip install 'matplotlib==3.10.8'
+      - name: Reject incomplete, nonfinite or misclassified evidence
+        run: python -B tests/test_evidence_pipeline.py
+      - name: Rebuild all figures from recorded inputs
+        run: |
+          python scripts/evidence/build_figures.py \
+            --input docs/vp/data/capacity-node384-20261207.json \
+            --input docs/vp/data/lex-capacity-node384-20261207.json \
+            --out "$RUNNER_TEMP/ed2-evidence-figures"
+      - name: Preserve the exact generated figures, data and provenance
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ed2-audited-evidence-figures
+          path: ${{ runner.temp }}/ed2-evidence-figures/**
+          if-no-files-found: warn
+          retention-days: 30

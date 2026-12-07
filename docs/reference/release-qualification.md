@@ -6,6 +6,13 @@ software release. The approved first version is `v1.0.0`. Before citing
 it as a published release, verify that the Git tag and GitHub Release
 actually exist; otherwise cite the full commit used for each calculation.
 
+The [candidate preparation procedure](release-candidate-plan.md) records
+the exact candidate/upstream diff and separates checks that can run now
+from final large-run and publication evidence. The
+[native application suite](../vp/native-application-reproduction.md) and
+[figure pipeline](../vp/reproducible-figures.md) are included in source
+archives and have their own CI evidence.
+
 ## Final publication gates for `v1.0.0`
 
 1. Review a candidate branch and ensure the source tree is clean. Record its

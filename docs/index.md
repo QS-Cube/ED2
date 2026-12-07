@@ -18,10 +18,13 @@ and numerical checks needed for scientific calculations.
 | Prepare and run a model | [Input format](user-guide/input-format.md), [lattice examples](examples/chain.md) |
 | Understand the numerical method | [Theory and algorithms](theory/algorithms.md) |
 | Study magnetic properties | [Mixed-spin magnetization plateau](vp/mixed_spin_plateau.md), [response near saturation](vp/symmetry_breaking_response.md) |
+| Reproduce the application inputs | [Native application comparison suite](vp/native-application-reproduction.md) |
 | Choose cache settings and estimate memory | [Performance and memory](user-guide/performance-and-memory.md), [archived caching study](vp/wk_dim_scaling.md) |
 | Interpret or reproduce performance results | [Performance evaluation and reproducibility](vp/benchmark-methodology.md) |
+| Regenerate evidence tables and figures | [Audited figure pipeline](vp/reproducible-figures.md) |
 | Assess demonstrated single-node size limits | [Index-endpoint capacity](vp/single-node-capacity.md), [recorded lex symmetry capacity](vp/lex-capacity-results.md) |
 | Verify and cite a calculation | [Release qualification](reference/release-qualification.md), [citation and versioning](reference/citation-versioning.md) |
+| Prepare the next reviewed source snapshot | [Release candidate preparation](reference/release-candidate-plan.md) |
 
 The scientific application pages describe model and analysis workflows. Their
 historical figures and quantitative claims have the evidence limitations stated

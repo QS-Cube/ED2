@@ -1,0 +1,12 @@
+&input_parameters
+ NOS=4, NODmin=2, NODmax=2,
+ L1=2, L2=2, L3=1, L4=1, L5=1, L6=1,
+ M1=0, M2=0, M3=0, M4=0, M5=0, M6=0,
+ NO_one=0, NO_two=4, wk_dim=-1, MNTE=-1, ALG=3,
+ wr_wf=0, re_wf=0, cal_lm=0, cal_cf=0, NO_two_cf=0,
+ FILE_spin="list_spin.dat", FILE_NODmax="list_NODmax.dat",
+ FILE_S1="list_p1.dat", FILE_S2="list_p2.dat",
+ FILE_xyz_dm_gamma="list_xyz_dm_gamma.dat",
+ FILE_hvec="list_hvec.dat", FILE_two_cf="list_ij_cf.dat",
+ FILE_wf="./", OUTDIR="./"
+/
