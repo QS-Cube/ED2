@@ -57,7 +57,8 @@ nav:
       - Magnetization plateau in a mixed-spin chain: vp/mixed_spin_plateau.md
       - Symmetry-breaking response near saturation: vp/symmetry_breaking_response.md
   - Performance:
-      - Hamiltonian caching and wk_dim scaling: vp/wk_dim_scaling.md
+      - Evaluation and reproducibility: vp/benchmark-methodology.md
+      - Hamiltonian caching and wk_dim scaling (archived): vp/wk_dim_scaling.md
   - Theory / Algorithms:
       - Overview: theory/algorithms.md
   - Reference:
