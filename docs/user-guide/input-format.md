@@ -104,7 +104,7 @@ and the requested scalar phases must obey the group's relations. Commuting
 operations with compatible labels are a sufficient case. Translation and
 reflection can also be combined in compatible zero/pi momentum sectors,
 including ex9; arbitrary noncommuting generators and multidimensional
-representations are not supported. See [Theory and algorithms](../theory/algorithms.md#spatial-symmetry-projection).
+representations are not supported. See [Theory and algorithms](../theory/symmetry-adapted-basis.md#spatial-symmetry-projection).
 Defining `T_m` as the **active** action that moves each site's spin occupation
 to the site in its image list, the phase convention is
 

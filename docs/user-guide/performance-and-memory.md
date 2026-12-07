@@ -51,8 +51,11 @@ index is unsuitable. The selected strategy is printed as
 one strategy is fastest for all inputs.
 
 The bounded-composition counts, raw basis dimension, and representative
-labels use explicit 64-bit integers. The reduced dimension (`THS`), site maps,
-cache targets, and BLAS/LAPACK interface retain 32-bit LP64 indices. A raw
+labels use explicit 64-bit integers. The reduced dimension (the Fortran
+variable `THS`, printed as `THS(k) =`), site maps, cache targets, and
+BLAS/LAPACK interface retain 32-bit LP64 indices. The earlier `THS =` log
+reports the raw retained product-space count, not the variable `THS`.
+A raw
 dimension above `2^31-1` is supported when the counting tables fit int64 and
 the reduced basis and library operations fit their checked limits. Basis
 labels use eight bytes per retained state; site-permutation tables retain

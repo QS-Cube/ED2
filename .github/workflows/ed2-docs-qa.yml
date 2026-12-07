@@ -40,3 +40,86 @@ jobs:
           grep -q 'ED2_CSR_DIRECT_BUILD' "$RUNNER_TEMP/ed2-site/user-guide/performance-and-memory/index.html"
           grep -q 'Lattice- and model-specific optimization tips' "$RUNNER_TEMP/ed2-site/examples/optimization-tips/index.html"
           echo "ED2_MKDOCS_GENERAL_OPTIMIZATION_PAGES_PASS"
+      - name: Verify theory deep links and display equations
+        run: |
+          python - "$RUNNER_TEMP/ed2-site" <<'PY'
+          from collections import Counter
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from urllib.parse import urljoin
+          import sys
+          
+          class Page(HTMLParser):
+              def __init__(self, path):
+                  super().__init__()
+                  self.ids = Counter()
+                  self.hrefs = set()
+                  self.display_math = 0
+                  self.feed(path.read_text(encoding='utf-8'))
+              def handle_starttag(self, tag, attrs):
+                  attrs = dict(attrs)
+                  if 'id' in attrs:
+                      self.ids[attrs['id']] += 1
+                  if tag == 'a' and attrs.get('href'):
+                      self.hrefs.add(attrs['href'])
+                  if tag == 'div' and 'arithmatex' in (attrs.get('class') or '').split():
+                      self.display_math += 1
+          
+          root = Path(sys.argv[1]) / 'theory'
+          overview = Page(root / 'algorithms' / 'index.html')
+          assert overview.ids['theory-and-algorithms'] == 1
+          sections = {
+              "symmetry-adapted-basis": [
+                  "local-spins-and-occupation-basis",
+                  "spatial-symmetry-projection",
+                  "symmetry-adapted-basis-construction",
+                  "counting-and-labeling-the-retained-product-states",
+                  "orbits-characters-and-normalization",
+                  "representative-conventions",
+                  "site-orbits-and-anchored-lexicographic-candidates",
+                  "exact-canonical-image-search-with-point-stabilizers",
+                  "capacity-and-verification-boundaries",
+              ],
+              "hamiltonian-construction": [
+                  "hamiltonian-conventions",
+                  "matrix-storage-and-multiplication",
+                  "from-local-operators-to-projected-rows",
+                  "padded-row-capacity-and-partial-caching",
+                  "ordered-complex-csr-representation",
+                  "construction-strategies-and-memory-accounting",
+                  "work-and-numerical-equivalence",
+              ],
+              "iterative-solvers": [
+                  "iterative-solvers-and-their-limits",
+                  "lanczos-recurrence-and-ritz-pairs",
+                  "conventional-lanczos-alg1",
+                  "thick-restart-lanczos-alg2",
+                  "stopping-criteria-residuals-and-energy-shifts",
+                  "krylov-closure-and-finite-precision-safeguards",
+                  "vector-storage-and-single-node-capacity",
+                  "background-references",
+              ],
+              "numerical-reproducibility": [
+                  "openmp-and-numerical-reproducibility",
+                  "validate-the-space-and-operator-before-the-eigensolve",
+                  "normalization-residuals-and-truncation",
+                  "comparing-wavefunctions-and-degenerate-eigenspaces",
+                  "mathematical-agreement-versus-bitwise-identity",
+                  "openmp-compiler-and-library-effects",
+                  "validation-layers-and-evidence-scope",
+                  "reproducible-calculations-and-performance-comparisons",
+              ],
+          }
+          display_counts = {"symmetry-adapted-basis":7,"hamiltonian-construction":8,"iterative-solvers":11,"numerical-reproducibility":8}
+          base = 'https://example.invalid/theory/algorithms/'
+          links = {urljoin(base, href) for href in overview.hrefs}
+          for name, anchors in sections.items():
+              page = Page(root / name / 'index.html')
+              for anchor in anchors:
+                  assert overview.ids[anchor] == 1, ('legacy anchor', anchor)
+                  assert page.ids[anchor] == 1, (name, anchor)
+                  assert urljoin(base, '../' + name + '/#' + anchor) in links, ('legacy destination', anchor)
+              assert page.display_math >= display_counts[name], (name, page.display_math, display_counts[name])
+          print('ED2_THEORY_SECTION_COMPATIBILITY_PASS', sum(map(len, sections.values())))
+          print('ED2_THEORY_DISPLAY_MATH_PASS', sum(display_counts.values()))
+          PY

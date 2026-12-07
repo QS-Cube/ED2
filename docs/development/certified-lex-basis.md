@@ -61,6 +61,11 @@ and setup peaks. Process RSS also includes compiler temporaries, object
 descriptors, occupation workspaces, Hamiltonian and solver storage. Explicit
 lex selection reports a certificate or resource failure before basis work;
 the colex mode remains available for the original finite-word contract.
+In the subsequent capacity-enabled implementation, these three defaults
+can be raised explicitly through the [configurable lex resource limits](lex-resource-limits.md).
+The same note explains the whole-process modeled budget and persistent table
+accounting. The [PRESTO lex capacity campaign](lex-capacity-presto.md) keeps
+basis and matrix-action qualification distinct from a solver run.
 
 ## Projected-space equivalence
 

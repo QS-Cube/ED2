@@ -145,7 +145,11 @@ array payload and solver requirements before attempting a run.
 See [integer kinds](../development/integer-kinds.md),
 [single-node capacity](../development/near-int32-capacity.md), and
 [performance and memory](../user-guide/performance-and-memory.md).
-Increasing a certificate limit does not itself prove feasibility.
+The capacity-enabled development revision exposes the three group-preparation
+ceilings through the [configurable lex resource limits](../development/lex-resource-limits.md),
+while preserving the defaults. Increasing a certificate limit does not itself
+prove feasibility; use the [lex capacity campaign](../development/lex-capacity-presto.md)
+for separate native-stage qualification.
 
 The dimensions for different symmetry groups correspond to different
 projected spaces. Comparing their times is a symmetry-reduction study,

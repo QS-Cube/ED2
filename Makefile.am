@@ -57,6 +57,10 @@ EXTRA_DIST = \
   docs/reference/release-qualification.md \
   docs/requirements.txt \
   docs/theory/algorithms.md \
+  docs/theory/symmetry-adapted-basis.md \
+  docs/theory/hamiltonian-construction.md \
+  docs/theory/iterative-solvers.md \
+  docs/theory/numerical-reproducibility.md \
   docs/user-guide/input-format.md \
   docs/user-guide/outputs.md \
   docs/user-guide/performance-and-memory.md \

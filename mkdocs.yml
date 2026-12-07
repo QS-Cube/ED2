@@ -65,6 +65,10 @@ nav:
       - Hamiltonian caching and wk_dim scaling (archived): vp/wk_dim_scaling.md
   - Theory / Algorithms:
       - Overview: theory/algorithms.md
+      - Symmetry-adapted basis: theory/symmetry-adapted-basis.md
+      - Hamiltonian construction and caching: theory/hamiltonian-construction.md
+      - Lanczos and thick-restart solvers: theory/iterative-solvers.md
+      - Numerical validation and reproducibility: theory/numerical-reproducibility.md
   - Reference:
       - Citation & Versioning: reference/citation-versioning.md
       - Release qualification: reference/release-qualification.md
