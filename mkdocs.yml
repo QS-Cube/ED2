@@ -58,6 +58,7 @@ nav:
       - Symmetry-breaking response near saturation: vp/symmetry_breaking_response.md
   - Performance:
       - Evaluation and reproducibility: vp/benchmark-methodology.md
+      - Symmetry and basis construction: vp/basis-construction.md
       - Hamiltonian caching and wk_dim scaling (archived): vp/wk_dim_scaling.md
   - Theory / Algorithms:
       - Overview: theory/algorithms.md
