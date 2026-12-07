@@ -66,7 +66,7 @@ nav:
       - Recorded lex capacity results: vp/lex-capacity-results.md
       - Recorded large interacting eigensolves: vp/lex-scaleup-results.md
       - Rebuild figures from audited evidence: vp/reproducible-figures.md
-      - Hamiltonian caching and wk_dim scaling (archived): vp/wk_dim_scaling.md
+      - Hamiltonian caching and wk_dim scaling: vp/wk_dim_scaling.md
   - Theory / Algorithms:
       - Overview: theory/algorithms.md
       - Symmetry-adapted basis: theory/symmetry-adapted-basis.md

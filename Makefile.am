@@ -82,6 +82,13 @@ EXTRA_DIST = \
   docs/vp/data/lex-capacity-node384-20261207.json \
   docs/vp/lex-scaleup-results.md \
   docs/vp/data/lex-scaleup-node384-20261207.json \
+  docs/vp/data/wkdim-31789-trials.csv \
+  docs/vp/data/wkdim-31789-hx-blocks.csv \
+  docs/vp/data/wkdim-31789-summary.csv \
+  docs/vp/data/wkdim-31789-validation.json \
+  docs/vp/wkdim_31789_coverage.svg \
+  docs/vp/wkdim_31789_full_cache.svg \
+  scripts/evidence/check_wkdim_31789.py \
   docs/vp/wk_dim_scaling.md \
   docs/vp/wk_dim_scaling.png \
   docs/vp/wk_dim_scaling.svg \
