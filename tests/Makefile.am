@@ -38,6 +38,7 @@ EXTRA_DIST = test_ex1.sh test_common.sh \
              cpc_cache_hotpath_regression.py \
              capacity_basis_boundary_driver.f90 \
              capacity_basis_regression.py \
+             lex_limits_regression.py lex_resource_memory.py lex_resource_memory_driver.f90 \
              capacity_csr_optimizations.py \
              integer_kinds/capacity_checkpoint_driver.f90 \
              integer_kinds/capacity_checkpoint.py \
@@ -52,7 +53,11 @@ EXTRA_DIST = test_ex1.sh test_common.sh \
              large_capacity/capacity_run.py \
              large_capacity/capacity_status.sh \
              large_capacity/capacity_submit.sh \
-             large_capacity/capacity_test.py
+             large_capacity/capacity_test.py \
+             large_capacity/lex_capacity.py large_capacity/lex_capacity_driver.f90 \
+             large_capacity/lex_capacity_pbs.py large_capacity/lex_capacity.pbs \
+             large_capacity/lex_capacity_submit.sh large_capacity/lex_capacity_status.sh \
+             large_capacity/lex_capacity_test.py
 
 # check-long は“任意”なので自前ループで堅牢に実行
 LONG_TESTS = \

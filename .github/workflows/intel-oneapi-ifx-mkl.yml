@@ -139,6 +139,18 @@ jobs:
           python3 -B tests/integer_kinds/capacity_solver.py \
             --fc ifx --flags="-O0 -g -qopenmp -check all -traceback -qmkl=sequential" \
             --libs="" --out "$RUNNER_TEMP/ifx-capacity-solver"
+      - name: Configurable lex limits and persistent symmetry memory
+        shell: bash
+        run: |
+          set -eo pipefail
+          source /opt/intel/oneapi/setvars.sh > /dev/null 2>&1
+          python3 -B tests/lex_limits_regression.py \
+            --fc ifx --flags="-O2 -qopenmp -fp-model precise -check all -traceback" \
+            --out "$RUNNER_TEMP/ifx-lex-limits"
+          python3 -B tests/lex_resource_memory.py \
+            --fc ifx --flags="-O2 -qopenmp -fp-model precise -check all -traceback -qmkl=sequential" \
+            --libs="" --out "$RUNNER_TEMP/ifx-lex-memory"
+          python3 -B tests/large_capacity/lex_capacity_test.py
       - name: Independent physical operators vs NumPy (OpenMP 1 and 4)
         shell: bash
         run: |
@@ -255,6 +267,9 @@ jobs:
         with:
           name: intel-ifx-oneapi-mkl-lp64-evidence
           path: |
+            ${{ runner.temp }}/ifx-lex-limits/audit.json
+            ${{ runner.temp }}/ifx-lex-limits/source_snapshot/
+            ${{ runner.temp }}/ifx-lex-memory/**
             ${{ runner.temp }}/ifx-capacity-basis/audit.json
             ${{ runner.temp }}/ifx-capacity-checkpoint/**
             ${{ runner.temp }}/ifx-capacity-solver/**

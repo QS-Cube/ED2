@@ -19,7 +19,10 @@ module lex_symmetry
   logical, save :: lex_ready=.false.
   integer, allocatable, save :: lex_orbit_min(:)
   integer(int64), save :: lex_group_order=0_int64, lex_word_count=0_int64
-  integer(int64), save :: lex_table_bytes=0_int64, lex_peak_table_bytes=0_int64
+  ! The module-lifetime counter can be observed by the process payload guard
+  ! without making this standalone group implementation depend on input_param.
+  integer(int64), target, save :: lex_table_bytes=0_int64
+  integer(int64), save :: lex_peak_table_bytes=0_int64
   integer(int64), save :: lex_character_modulus=1_int64
   real(8), save :: lex_setup_seconds=0.0d0
   integer, save :: lex_primary_orbit_size=0, lex_primary_stabilizer_size=0, lex_point_indices=0
@@ -69,8 +72,11 @@ contains
   logical function reserve_bytes(amount,reason) result(ok)
     integer(int64), intent(in) :: amount
     character(len=*), intent(out) :: reason
+    character(len=256) :: detail
     ok=.false.
-    reason='lex group table memory cap reached'
+    write(detail,'(a,i0,a,i0,a,i0)')'lex group table memory cap reached: live=', &
+      live_bytes,' requested=',amount,' limit=',limit_bytes
+    reason=detail
     if(amount<0_int64)return
     if(live_bytes>limit_bytes)return
     if(amount>limit_bytes-live_bytes)return
@@ -79,6 +85,18 @@ contains
     ok=.true.
     reason=''
   end function reserve_bytes
+
+  logical function consume_lower_bound(remaining,stride,count) result(ok)
+    integer(int64), intent(inout) :: remaining
+    integer(int64), intent(in) :: stride,count
+    ok=.false.
+    if(remaining<0_int64.or.stride<0_int64.or.count<0_int64)return
+    if(stride/=0_int64)then
+      if(count>remaining/stride)return
+    end if
+    remaining=remaining-stride*count
+    ok=.true.
+  end function consume_lower_bound
 
   pure integer(int64) function gcd64(a,b) result(c)
     integer(int64), intent(in) :: a,b
@@ -113,12 +131,11 @@ contains
 
   pure integer function hash_slot(values,slots) result(s)
     integer, intent(in) :: values(:),slots
-    integer(int64) :: h
-    integer :: j
+    integer(int64) :: h,j
     ! Bit operations do not rely on signed integer overflow.  Hash collisions
     ! are ALWAYS resolved by full permutation/signature equality below.
     h=137_int64
-    do j=1,size(values)
+    do j=1_int64,size(values,kind=int64)
       h=ieor(ishftc(h,7),int(values(j),int64))
     end do
     s=finish_hash_slot(h,slots)
@@ -175,7 +192,8 @@ contains
     integer(int64), intent(in), optional :: max_table_bytes
     integer :: j,k,s,t,u,cursor,count,orbits,pmax,index,status,cycle_length,step
     integer, allocatable :: work(:),visited(:),queue(:),anchor(:),sizes(:),inv(:)
-    integer(int64) :: q,charge,started,finished,clock_rate,work_bytes
+    integer(int64) :: q,charge,started,finished,clock_rate,work_bytes,remaining,point_metadata_bytes
+    type(point_index) :: empty_index
     logical :: built
     call lex_reset()
     call system_clock(started,clock_rate)
@@ -184,12 +202,13 @@ contains
     if(present(max_words))limit_words=max_words
     if(present(max_stabilizer))limit_h=max_stabilizer
     if(present(max_table_bytes))limit_bytes=max_table_bytes
-    if(nsites<1)then
-      reason='lex group requires a positive site count'; return
+    if(nsites<1.or.nsites==huge(nsites))then
+      reason='lex group site count must be in [1, INT32_MAX-1]'; return
     end if
     ! Dictionary sizes use ordinary Fortran indices.  Their explicit bound
     ! also prevents an unreasonable requested size overflowing table_size.
-    if(limit_words<1.or.limit_h<1.or.limit_h>1048576.or.limit_bytes<1_int64)then
+    if(limit_words<1.or.limit_words==huge(limit_words).or. &
+       limit_h<1.or.limit_h>1048576.or.limit_bytes<1_int64)then
       reason='invalid lex group resource limit'; return
     end if
     if(any(periods<1).or.any(caps<0))then
@@ -317,6 +336,27 @@ contains
         pmax=count; primary=orbits
       end if
     end do
+    ! Every point orbit retains both full-site transporter tables.  Check
+    ! their aggregate lower bound before building the first one, including
+    ! disconnected actions; passing the largest orbit alone is insufficient.
+    ! Divide before multiplying so even an INT64_MAX user cap cannot wrap.
+    remaining=limit_bytes-live_bytes
+    if(.not.consume_lower_bound(remaining,8_int64*(int(nsites,int64)+1_int64),int(nsites,int64)))then
+      reason='lex all-orbit transversal memory cap reached'; call failed_prepare(); return
+    end if
+    if(.not.consume_lower_bound(remaining,4_int64*(int(nsites,int64)+1_int64),int(orbits,int64)))then
+      reason='lex all-orbit position memory cap reached'; call failed_prepare(); return
+    end if
+    if(.not.consume_lower_bound(remaining,12_int64,int(nsites,int64)))then
+      reason='lex all-orbit charge memory cap reached'; call failed_prepare(); return
+    end if
+    point_metadata_bytes=int(storage_size(empty_index,kind=int64)/8_int64,int64)*int(orbits,int64)
+    if(point_metadata_bytes>remaining)then
+      reason='lex point-index metadata memory cap reached'; call failed_prepare(); return
+    end if
+    if(.not.reserve_bytes(point_metadata_bytes,reason))then
+      call failed_prepare(); return
+    end if
     allocate(point(orbits),stat=status)
     if(status/=0)then
       reason='lex point-index metadata allocation failed'; call failed_prepare(); return
@@ -570,7 +610,7 @@ contains
     if(old_count/=index%h_size)then
       reason='lex point-stabilizer permutations are not separated'; return
     end if
-    if(.not.reserve_bytes(4_int64*int(nsig+hs,int64),reason))return
+    if(.not.reserve_bytes(4_int64*(int(nsig,int64)+int(hs,int64)),reason))return
     allocate(index%base(nsig),index%sigslot(hs),stat=status)
     if(status/=0)then
       reason='lex signature index allocation failed'; return
@@ -661,7 +701,7 @@ contains
     logical :: valid
     ok=.false.; reason=''
     extent=int(lex_group_order)
-    tempbytes=4_int64*int(1+size(point(primary)%base)+extent,int64)
+    tempbytes=4_int64*(1_int64+size(point(primary)%base,kind=int64)+int(extent,int64))
     if(.not.reserve_bytes(tempbytes+4_int64*int(extent,int64),reason))return
     allocate(images(1+size(point(primary)%base)),count(extent),earliest(extent),stat=status)
     if(status/=0)then

@@ -66,6 +66,8 @@ nav:
   - Development notes:
       - Certified lexicographic basis: development/certified-lex-basis.md
       - Faster exact lex setup: development/exact-lex-setup-v5.md
+      - Configurable lex resource limits: development/lex-resource-limits.md
+      - PRESTO lex capacity campaign: development/lex-capacity-presto.md
       - Complex CSR implementation: development/generic-complex-csr-main.md
       - Typed BLAS/LAPACK interfaces: development/typed-blas-lapack-main.md
       - Integer kinds and large basis labels: development/integer-kinds.md
