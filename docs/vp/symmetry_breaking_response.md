@@ -1,5 +1,5 @@
 
-# Performance Example: Response Analysis with Fictitious Symmetry-Breaking Fields
+# Response Analysis with Fictitious Symmetry-Breaking Fields
 
 This page outlines a workflow for symmetry-breaking responses near
 saturation magnetization. The original figures, per-point input decks, raw
