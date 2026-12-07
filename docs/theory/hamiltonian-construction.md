@@ -11,7 +11,7 @@ bond-column order and orientation rules are in the
 [input reference](../user-guide/input-format.md#hamiltonian-lists-and-sign-conventions).
 
 Off-diagonal channel coefficients are tested against the implementation's
-absolute threshold `1e-15`. Terms below that threshold are omitted during
+absolute threshold `1e-15`. Terms at or below that threshold are omitted during
 physical row generation. Optional CSR conversion adds no further drop
 tolerance and preserves occupied records and their order.
 
@@ -76,6 +76,13 @@ This distinction is important for complex interactions and nonreal
 characters. The target rank is located in the sorted representative
 list, and configurations without an allowed representative contribute
 no matrix entry in this sector.
+
+These conventions can be checked against `make_wk_loc_and_ele`,
+`make_full_hamiltonian` and `ham_to_vec_wave_vector` in the
+[capacity-enabled implementation](https://github.com/ueda1984/ED2/blob/e50f13767778321644d02a63782eb6d5d1ab4ed5/source/ham2vec.f90).
+In particular, the one-site coefficient for the row connecting occupation
+$n_i$ to $n_i-1$ is $(h_i^x+i h_i^y)/2$, consistent with the row formula
+above and the stated active symmetry convention.
 
 Each local term may append an ordered record consisting of a compact
 target index and a complex coefficient. Several records can have the

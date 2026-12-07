@@ -3,8 +3,10 @@
 ED2 writes energies and observables as text, and optional wavefunctions as
 **Fortran unformatted binary**. Output names and column order matter when
 processing the results. The writers are defined in
-[`input_param.f90`](https://github.com/QS-Cube/ED2/blob/main/source/input_param.f90)
-and [`get_expectation_values.f90`](https://github.com/QS-Cube/ED2/blob/main/source/get_expectation_values.f90).
+[`input_param.f90`](https://github.com/ueda1984/ED2/blob/e50f13767778321644d02a63782eb6d5d1ab4ed5/source/input_param.f90)
+and [`get_expectation_values.f90`](https://github.com/ueda1984/ED2/blob/e50f13767778321644d02a63782eb6d5d1ab4ed5/source/get_expectation_values.f90)
+at the capacity-enabled fork revision documented here. Check the exact source
+revision when using an older release or the upstream distribution.
 
 ## Files and repeated runs
 
@@ -40,9 +42,13 @@ flag; wavefunction output is controlled by `wr_wf`.
 
 `ALG=1` writes one energy, `ALG=2` writes `NOE`, and `ALG=3` writes the full
 spectrum of the **selected projected space**. Energies within each successful
-run are in ascending order. The first value is the ground state of that space;
-it is the full-system ground state only if the chosen space contains it.
-Compare other symmetry sectors when a global ground state is required.
+run are in ascending order. The first value is the lowest reported
+eigenvalue or Ritz estimate in that space. For iterative solvers, establish
+convergence and inspect the residual before interpreting it as the sector
+ground-state energy; a small residual alone establishes proximity to an
+eigenvalue, not that it is the lowest one. A sector ground state is the
+full-system ground state only if the chosen space contains it. Compare other
+symmetry sectors when a global ground state is required.
 
 ## Local magnetization
 

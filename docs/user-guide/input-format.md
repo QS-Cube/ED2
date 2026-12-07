@@ -83,28 +83,41 @@ Hamiltonian conserves it**. For example, `NODmin=NODmax` selects a fixed total
 terms that leave that sector, ED2 instead constructs the projected operator
 `P H P`. It is then a truncation, not a calculation of the full Hamiltonian.
 
-The basis counts and indices use default Fortran integers. Memory is not the
-only size limit: combinatorial counts can overflow. Do not infer 64-bit basis
-support from the wording of a runtime message.
+Raw basis counts and representative ranks use explicit signed 64-bit integers;
+reduced vector indices and the LP64 BLAS/LAPACK dimensions use signed 32-bit
+integers. CSR record offsets and terminal array extents use 64-bit arithmetic.
+The reduced dimension must therefore fit within `2,147,483,647`, even when
+the raw product-space count is larger. Required raw counts must also fit in
+signed 64-bit integers, and every simultaneously live allocation must fit the
+available memory. Use a 32-bit default `INTEGER` build: global `-i8` or
+`-fdefault-integer-8` is rejected, rather than extending the supported model.
+See [integer kinds and large basis labels](../development/integer-kinds.md)
+and [single-node capacity](../vp/single-node-capacity.md) for the distinct
+arithmetic, allocation and completed-calculation evidence.
 
 ### Spatial symmetries
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `L1..L6` | INTEGER | `1` | Orders of up to six site-permutation operations with compatible scalar characters; each order must be positive. |
+| `L1..L6` | INTEGER | `1` | Positive periods of up to six site-permutation operations with compatible scalar characters; each operation must close after its stated period. |
 | `M1..M6` | INTEGER | `0` | Sector labels, conventionally `0 <= M_m < L_m`. |
 | `FILE_S1..FILE_S6` | CHARACTER(100) | Empty | `NOS` records giving each site's image under the corresponding permutation. Only read when `L_m != 1`. |
 
 A translation by one site is the list `2,3,...,NOS,1`, written one integer
-per record. Each nontrivial list must be a permutation of `1..NOS` with the
-stated order. Its action must preserve the local spins, occupation caps, and
+per record. Each nontrivial list must be a permutation of `1..NOS` that closes
+after its stated period; that period need not be minimal. Its action must
+preserve the local spins, occupation caps, and
 **the entire Hamiltonian**, including oriented DM interactions and fields.
 ED2's ordered products must enumerate the generated finite group uniformly,
 and the requested scalar phases must obey the group's relations. Commuting
-operations with compatible labels are a sufficient case. Translation and
-reflection can also be combined in compatible zero/pi momentum sectors,
-including ex9; arbitrary noncommuting generators and multidimensional
-representations are not supported. See [Theory and algorithms](../theory/symmetry-adapted-basis.md#spatial-symmetry-projection).
+operations with compatible labels are a sufficient case. Noncommuting finite
+groups are also supported when these word-coverage and one-dimensional
+character conditions hold. Translation and reflection in compatible zero/pi
+momentum sectors, including ex9, are examples. Selecting `ED2_REPRESENTATIVE=lex`
+requests an exact certificate for this group/character contract within its
+configured resource limits; the default `colex` route does not provide that
+certificate. Multidimensional irreducible representations are not implemented.
+See [Theory and algorithms](../theory/symmetry-adapted-basis.md#spatial-symmetry-projection).
 Defining `T_m` as the **active** action that moves each site's spin occupation
 to the site in its image list, the phase convention is
 
@@ -112,9 +125,12 @@ $$
 T_m |\Psi\rangle = e^{+2\pi i M_m/L_m}|\Psi\rangle.
 $$
 
-ED2 does not automatically prove these conditions. A calculation can terminate
-normally with an invalid symmetry input. An empty projected sector stops with
-`THS = 0.`. The input interface implements site permutations; it does not
+The lex certificate checks permutation validity, local-capacity preservation,
+period closure, scalar-character consistency and uniform word coverage. It
+does not prove that local spins or the full Hamiltonian are invariant. These
+physical conditions remain the user's responsibility in both conventions;
+normal termination alone does not establish them. An empty projected sector
+stops with a `THS = 0` diagnostic. The input interface implements site permutations; it does not
 provide a separate spin-inversion-parity selector or arbitrary multidimensional
 point-group representations.
 

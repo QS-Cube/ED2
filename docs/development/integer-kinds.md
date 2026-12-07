@@ -71,8 +71,13 @@ and int64 overflow before evaluating the requested arithmetic. Construction
 checks each one-based terminal pointer and the CSR payload before allocating
 the value arrays. The terminal pointer reserves one beyond the last entry;
 the byte-count limit can be tighter than this offset limit. The row-pointer
-array accepts `THS=2^31-1` with an int64 extent of `2^31`; this is an
-arithmetic limit, not a claim of a physically tested allocation. Memory accounting requests
+array accepts `THS=2^31-1` with an int64 extent of `2^31`. The arithmetic
+validation establishes representability without requiring that allocation.
+Separately, the [recorded PRESTO node384 campaign](../vp/single-node-capacity.md#recorded-node384-capacity-campaign)
+physically exercised that row-pointer extent and a conventional-Lanczos solve
+for the simple diagonal model `H=-S_1^z` at its recorded source revision. It
+does not qualify an arbitrary interacting model, checkpoint or observable at
+the same dimension. Memory accounting requests
 `SIZE(...,kind=offset_int)` directly, avoiding an overflowing default-integer
 intermediate. Array allocation may still fail when physical resources are
 insufficient.

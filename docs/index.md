@@ -20,6 +20,7 @@ and numerical checks needed for scientific calculations.
 | Study magnetic properties | [Mixed-spin magnetization plateau](vp/mixed_spin_plateau.md), [response near saturation](vp/symmetry_breaking_response.md) |
 | Choose cache settings and estimate memory | [Performance and memory](user-guide/performance-and-memory.md), [archived caching study](vp/wk_dim_scaling.md) |
 | Interpret or reproduce performance results | [Performance evaluation and reproducibility](vp/benchmark-methodology.md) |
+| Assess demonstrated single-node size limits | [Index-endpoint capacity](vp/single-node-capacity.md), [recorded lex symmetry capacity](vp/lex-capacity-results.md) |
 | Verify and cite a calculation | [Release qualification](reference/release-qualification.md), [citation and versioning](reference/citation-versioning.md) |
 
 The scientific application pages describe model and analysis workflows. Their

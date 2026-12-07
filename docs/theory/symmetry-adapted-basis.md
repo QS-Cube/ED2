@@ -143,7 +143,13 @@ If the supplied ordered words cover every group element exactly $\mu$
 times, the unnormalized word sum is $\mu |G|P_\chi|r\rangle$.
 Its squared norm on an allowed orbit is $\mu^2|G||G_r|$.
 This is the normalization quantity underlying the certified lexicographic
-weight calculation.
+weight calculation. In the
+[capacity-enabled `lex_weight` implementation](https://github.com/ueda1984/ED2/blob/e50f13767778321644d02a63782eb6d5d1ab4ed5/source/lex_symmetry.f90),
+`ro` is this squared norm; basis construction stores its square root
+in `list_r`. These factors refer to the unnormalized word sum; the
+orthogonal projection $P_\chi|r\rangle$ has squared norm $|G_r|/|G|$.
+The common word multiplicity and group-order
+factors cancel in `list_r(j)/list_r(i)`.
 
 ### Representative conventions
 

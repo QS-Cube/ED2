@@ -114,11 +114,14 @@ of perfect orthogonality in finite precision.
 
 The maximum relative change is evaluated over all $k$ retained
 energies, not just the $s$ reported states. Two consecutive checks
-below the tolerance are required. In the first check the comparison
-values are the initial Lanczos diagonal coefficients, not previous
-Ritz values; later checks compare against the previous retained
-Ritz energies. This is the implemented convergence policy, not a
-residual-based test.
+below the tolerance are required. The first check uses the initial
+diagonal-coefficient buffer after `DSTEVX` returns, not a previous
+set of Ritz values. Ordinarily that buffer contains the initial
+Lanczos diagonal coefficients; the
+[LAPACK interface](https://www.netlib.org/lapack/explore-html/d1/d75/group__stevx_ga53408462a0d71d3e0979fec97e575e1c.html)
+permits rescaling this input/output array for extreme matrix scales.
+Later checks compare against the previous retained Ritz energies.
+This is the implemented convergence policy, not a residual-based test.
 
 For a fresh successful run with $t$ iterations of the restart loop
 (the value logged as `tritr` when convergence is reached), the
@@ -271,13 +274,24 @@ the [integer-kind notes](../development/integer-kinds.md) and
 In particular, the signed 32-bit endpoint $D=2^{31}-1$ corresponds
 to almost 32 GiB per complex vector, and almost 160 GiB for the
 resident rank/normalization pair and four Lanczos vectors alone.
-These are payload calculations, not measured memory or a completed
-eigensolve at that dimension. A 64-bit raw rank or CSR offset does
+These two numbers are payload calculations. The separate
+[single-node capacity record](../vp/single-node-capacity.md)
+documents an actual endpoint solve for a simple diagonal Hamiltonian,
+with its measured memory, source revision and validation scope.
+It does not establish an interacting-model solve at that dimension.
+A 64-bit raw rank or CSR offset does
 not imply that a vector of raw dimension is allocated. The actual
 feasible reduced dimension is constrained by the selected algorithm
 and available memory even when indices and library arguments fit.
 
 ### Background references
+
+The implementation-specific action counts, stopping rules and allocation
+descriptions above refer to the capacity-enabled source:
+[`lanczos.f90`](https://github.com/ueda1984/ED2/blob/e50f13767778321644d02a63782eb6d5d1ab4ed5/source/lanczos.f90)
+and [`eigen_solver.f90`](https://github.com/ueda1984/ED2/blob/e50f13767778321644d02a63782eb6d5d1ab4ed5/source/eigen_solver.f90).
+They are properties of these routines and are not inferred from the
+general algorithm references below.
 
 - C. Lanczos, [An iteration method for the solution of the eigenvalue
   problem of linear differential and integral operators](https://doi.org/10.6028/jres.045.026),

@@ -17,6 +17,11 @@ Availability in a tagged release must be checked separately. The subsequent
 update (merged as PR #64) changes the symmetry preparation policy and
 memory accounting, not the source identity of the recorded campaign.
 
+The later [lex symmetry capacity results](lex-capacity-results.md) separately
+record completed interacting-model basis and cached matrix-action tests at
+L16–32 using PR #64. They do not run a large eigensolver, and their dimensions
+must not be conflated with this page's diagonal index-endpoint solve.
+
 ## Independent capacity limits
 
 Let $D$ be the retained dimension and $E$ the number of ordered cached
@@ -289,7 +294,8 @@ The diagonal endpoint case has only 31 sites and the identity group, so
 it does not qualify these much larger site-permutation tables. Increasing
 node RAM alone does not change a fixed source-policy cap. The newer [lex capacity campaign](https://github.com/ueda1984/ED2/blob/e50f13767778321644d02a63782eb6d5d1ab4ed5/docs/development/lex-capacity-presto.md)
 provides a separate basis-first qualification procedure; it is not part of
-the recorded endpoint campaign. See
+the recorded endpoint campaign. Its [L16–32 final results](lex-capacity-results.md)
+now establish the completed basis and Hx range at the newer revision. See
 [basis construction](basis-construction.md) for the separate work counts
 and [certified lex preparation](../development/certified-lex-basis.md)
 for certificate requirements.

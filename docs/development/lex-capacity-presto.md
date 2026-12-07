@@ -6,6 +6,11 @@ independent of particle count and lattice geometry. Cubic three-spin-flip
 inputs are **test fixtures**, chosen to cross the former ordered-word/table
 limits while fitting a single PRESTO node.
 
+The [recorded PRESTO results](../vp/lex-capacity-results.md) document job
+31700: all six L16–32 bases and optional cached matrix actions completed.
+That archived campaign did not run an eigensolver. The protocol below and
+its optional-stage contract are separate from later scale-up harnesses.
+
 ## What a PASS means
 
 A complete `node384` run must pass:

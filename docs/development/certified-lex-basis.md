@@ -55,15 +55,17 @@ equality. It reduces repeated array construction while retaining the same
 certified group, character and representative coordinates.
 
 The default certificate limits are 200,000 original words, a point stabilizer
-of at most 4096 elements and 256 MiB of explicitly counted numeric tables,
-including tracked setup allocations. Diagnostics distinguish resident tables
-and setup peaks. Process RSS also includes compiler temporaries, object
-descriptors, occupation workspaces, Hamiltonian and solver storage. Explicit
+of at most 4096 elements and 256 MiB of explicitly modeled tables and setup
+workspace. The capacity-enabled implementation also counts the allocated
+point-index descriptors using the compiler's reported size. Diagnostics
+distinguish resident tables and setup peaks. Process RSS additionally includes
+unmodeled compiler temporaries, other runtime/allocator metadata, worker stacks,
+and the storage used by occupation, Hamiltonian and solver phases. Explicit
 lex selection reports a certificate or resource failure before basis work;
 the colex mode remains available for the original finite-word contract.
 In the subsequent capacity-enabled implementation, these three defaults
 can be raised explicitly through the [configurable lex resource limits](lex-resource-limits.md).
-The same note explains the whole-process modeled budget and persistent table
+The same note explains the shared major-array budget and persistent table
 accounting. The [PRESTO lex capacity campaign](lex-capacity-presto.md) keeps
 basis and matrix-action qualification distinct from a solver run.
 

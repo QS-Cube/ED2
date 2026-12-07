@@ -49,8 +49,11 @@ transporter convention follow the same deterministic construction as v4.
 
 The full equality check remains linear in the number of sites. The speedup
 comes from reducing repeated array work and dictionary collisions while
-preserving the exact decision. The retained group-table layout and its numeric
-memory accounting are the same as in v4.
+preserving the exact decision. In that v4-to-v5 comparison, the retained
+group-table layout and numeric memory accounting were unchanged. The later
+[capacity update](lex-resource-limits.md) adds allocated point-index descriptors
+to the modeled payload and exposes configurable limits; historical v4/v5
+byte counts are consequently not a current allocation-size reference.
 
 ## Hash distribution for group signatures
 

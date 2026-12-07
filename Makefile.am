@@ -74,6 +74,8 @@ EXTRA_DIST = \
   docs/vp/openmp-scaling.md \
   docs/vp/single-node-capacity.md \
   docs/vp/data/capacity-node384-20261207.json \
+  docs/vp/lex-capacity-results.md \
+  docs/vp/data/lex-capacity-node384-20261207.json \
   docs/vp/wk_dim_scaling.md \
   docs/vp/wk_dim_scaling.png \
   docs/vp/wk_dim_scaling.svg \
