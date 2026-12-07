@@ -76,7 +76,8 @@ def run(command, work, log, env, deadline, label, memory_bytes=None, stdin=None)
                         progress.seek(position)
                         for line in progress:
                             if line.startswith(('LEX_CAPACITY_PHASE ', 'LEX_CAPACITY_BASIS_PASS',
-                                'LEX_CAPACITY_CACHE_PASS', 'LEX_CAPACITY_HX_BLOCK ', 'ED2_LEX_CERTIFICATE ')):
+                                'LEX_CAPACITY_CACHE_PASS', 'LEX_CAPACITY_HX_BLOCK ', 'ED2_LEX_CERTIFICATE ',
+                                'itr, ene, conv:', 'LEX_CAPACITY_SOLVER_PASS', 'LEX_CAPACITY_HX_PASS')):
                                 print('PROGRESS {} {}'.format(label, line.rstrip()), flush=True)
                         position = progress.tell()
                 except OSError:
@@ -114,7 +115,7 @@ def run(command, work, log, env, deadline, label, memory_bytes=None, stdin=None)
     return record
 
 
-def build(out, env, deadline):
+def build(out, env, deadline, scale=False):
     build_dir = out/'build'; build_dir.mkdir()
     snapshot = out/'source_snapshot'; snapshot.mkdir()
     modules = ['ed2_kinds', 'blas_lapack_interfaces', 'input_param', 'lex_symmetry',
@@ -125,12 +126,28 @@ def build(out, env, deadline):
         'lex_capacity.pbs', 'lex_capacity_submit.sh', 'lex_capacity_status.sh',
         'lex_capacity_test.py', 'capacity_run.py', 'capacity_plan.py', 'preflight.py',
         'run_csr_compare.py', 'capacity_pbs.py']]
+    # Keep the historical scaleup metadata scoped to that frozen experiment.
+    # Snapshot names match the PRESTO 31702 runner; repository paths identify
+    # where those unchanged historical bytes are stored now.
+    origins = {}
+    if scale:
+        origins = {
+            'SOURCE_MANIFEST.json': 'tests/large_capacity/lex_scale_data/SOURCE_MANIFEST.json',
+            'validation/presto-31700-reference.json': 'tests/large_capacity/lex_scale_data/presto-31700-reference.json',
+            'validation/planned-capacity.json': 'tests/large_capacity/lex_scale_data/planned-capacity.json',
+        }
+        # Retain both names so the snapshot remains independently runnable
+        # with this helper, as well as readable by the historical runner.
+        paths += list(origins) + list(origins.values())
+        paths += ['tests/large_capacity/lex_scale.py',
+                  'tests/large_capacity/lex_scale_driver.f90',
+                  'tests/large_capacity/lex_scale_test.py']
     paths += ['tests/lex_basis/basis_driver.f90', 'tests/lex_basis/validate_v4.py',
               'tests/cpc_blas_lapack_contract_driver.f90']
     hashes = {}
     for name in paths:
         target = snapshot/name; target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(str(ROOT/name), str(target)); hashes[name] = sha(target)
+        shutil.copyfile(str(ROOT/origins.get(name, name)), str(target)); hashes[name] = sha(target)
     fc = shlex.split(os.environ.get('ED2_FC', 'gfortran'))
     flags = shlex.split(os.environ.get('ED2_FCFLAGS', '-O2 -fopenmp'))
     ldflags = shlex.split(os.environ.get('ED2_LDFLAGS', ''))
@@ -143,7 +160,7 @@ def build(out, env, deadline):
     objects = [str(build_dir/(name+'.o')) for name in modules]
     commands = [fc+flags+['-c']+[str(snapshot/('source/'+name+'.f90')) for name in modules]]
     binaries = {}
-    for name, source in [('large', 'tests/large_capacity/lex_capacity_driver.f90'),
+    for name, source in [('large', 'tests/large_capacity/lex_scale_driver.f90' if scale else 'tests/large_capacity/lex_capacity_driver.f90'),
                          ('small', 'tests/lex_basis/basis_driver.f90'),
                          ('blas', 'tests/cpc_blas_lapack_contract_driver.f90')]:
         binaries[name] = build_dir/('lex_'+name)
@@ -152,6 +169,8 @@ def build(out, env, deadline):
     record = dict(source_sha256=hashes, compiler=text_command(fc+['--version']), commands=commands,
                   git_head=text_command(['git','rev-parse','HEAD'],ROOT),
                   git_status=text_command(['git','status','--porcelain'],ROOT))
+    if scale:
+        record['source_origin_paths'] = origins
     dump(out/'build.json',record)
     for number, command in enumerate(commands):
         result = run(command, build_dir, out/('build-{}.log'.format(number)), env, deadline,

@@ -1,5 +1,9 @@
 # Recorded large lex symmetry construction
 
+This page records campaign `31700`. The later final campaign `31702`,
+including interacting eigensolves through $L=52$, is documented separately
+in [recorded large interacting eigensolves](lex-scaleup-results.md).
+
 A final PRESTO campaign on 7 December 2026 completed certified lex basis
 construction and cached Hamiltonian action for periodic cubic spin-half
 systems through $L=32$, or $N=32,768$ sites. The retained sector has exactly
@@ -111,5 +115,6 @@ However, **all 18 timing blocks are shorter than the runner's 0.2 s
 criterion**. This is one capacity campaign, without independent repeated
 runs or a thread-count series. Its timings document observed execution;
 they are not qualified publication performance statistics or evidence of
-OpenMP speedup. Later scale-up or solver progress must be audited from its
-own final evidence before extending this page's completed range.
+OpenMP speedup. The later [scaleup results](lex-scaleup-results.md) use their
+own final archive, solver checks and longer Hx blocks; those measurements
+are not substituted into this earlier campaign's observations.

@@ -1,9 +1,9 @@
 # Preparing the next release candidate
 
-The scientific documentation, application recipes and reproducible figure
-tools can be qualified while the PRESTO scaleup campaign runs. Their evidence
-should be attached to an immutable candidate commit; the final large-system
-results can then be reviewed without rebuilding unrelated numerical claims.
+The scientific documentation, application recipes, reproducible figure
+tools and final PRESTO scaleup results are qualified with distinct evidence.
+Attach each review and native computation to its immutable source and inputs
+when preparing a candidate.
 
 This plan builds on [release qualification](release-qualification.md). It does
 not change the approved version, release date, tag, published repository or
@@ -51,20 +51,27 @@ deployment; those are separately observed publication checks.
 
 ## Preserve the distinction between completed evidence and pending results
 
-The [recorded lex capacity results](../vp/lex-capacity-results.md) qualify the
-completed `31700` campaign, including its stated basis/H-action scope. A later
-scaleup progress log is not a replacement for its final audit archive. For the
-pending scaleup campaign, collect the final job/wrapper status, audit, complete
-summary/trials and source/build provenance. Solver claims additionally require
-the returned-vector residual, normalization and Rayleigh-energy checks. A
-reported Ritz-energy change alone does not establish the residual or identify
-the lowest eigenvalue.
+The [recorded lex capacity results](../vp/lex-capacity-results.md) qualify
+campaign `31700` for its stated basis/H-action scope. The final
+[scaleup archive](../vp/lex-scaleup-results.md) separately establishes all
+eight `31702` cases and the retained native residual, normalization and
+Rayleigh checks for four eigensolves, including $L=52$. The completed archive
+replaces the earlier progress-only information. The absence of saved large
+eigenvectors, checkpoint/observable steps and independent performance repeats
+remains explicit. A reported Ritz-energy change or a small residual alone
+does not identify the lowest eigenvalue.
 
 Similarly, the completed historical 1000-site ex9 audit remains evidence for
 the source and environments identified in
 [the ex9 audit record](release-qualification.md#completed-two-environment-ex9-audit-19-november-2026).
 A fresh final-candidate ex9 qualification needs both complete correlation
-files. It can use the existing wrapper in a clean compute checkout:
+files. The dedicated
+[`ex9-reproduction.yml`](https://github.com/ueda1984/ED2/blob/main/.github/workflows/ex9-reproduction.yml)
+workflow computes the full example with GNU 14, OpenMP 2 and BLAS 1 and
+retains the immutable checkout, configured build, executable bytes, all
+inputs, both correlation files and comparison receipt. Its final artifact
+must be inspected before claiming success. It uses the existing wrapper,
+which can also be run in a clean compute checkout:
 
 ```bash
 sh tests/run_ex9_reproducibility.sh

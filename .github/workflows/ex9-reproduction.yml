@@ -1,0 +1,239 @@
+name: ED2 full ex9 candidate reproduction
+
+# This dedicated, resource-bounded job computes the complete 1000-site
+# example. The fast release-readiness workflow still checks only its archive.
+on:
+  pull_request:
+    paths:
+      - "source/**"
+      - "input/input.dat"
+      - "script_cubic_sp_HB/**"
+      - "examples/ref_data/cubic_sp_HB/**"
+      - "tests/run_ex9_reproducibility.sh"
+      - "tests/verify_ex9.py"
+      - "tests/scientific_applications/capture_build.py"
+      - ".github/workflows/ex9-reproduction.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native-ex9:
+    name: Full ex9 energy and both correlation files (GNU 14)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      OMP_NUM_THREADS: "2"
+      OMP_THREAD_LIMIT: "2"
+      OMP_DYNAMIC: "FALSE"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      ED2_REPRESENTATIVE: colex
+      GFORTRAN_UNBUFFERED_ALL: "y"
+      ED2_EX9_AUDIT_DIR: ${{ runner.temp }}/ex9-evidence/native-audit
+    steps:
+      - uses: actions/checkout@v4
+      - name: Record the immutable checkout before building
+        run: |
+          mkdir -p "$RUNNER_TEMP/ex9-evidence"
+          git rev-parse HEAD > "$RUNNER_TEMP/ex9-evidence/checkout-commit.txt"
+          git rev-parse 'HEAD^{tree}' > "$RUNNER_TEMP/ex9-evidence/checkout-tree.txt"
+          git status --porcelain > "$RUNNER_TEMP/ex9-evidence/initial-status.txt"
+          test ! -s "$RUNNER_TEMP/ex9-evidence/initial-status.txt"
+          lscpu > "$RUNNER_TEMP/ex9-evidence/lscpu.txt"
+      - name: Install the native toolchain
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
+            gfortran-14 libopenblas-dev liblapack-dev autoconf automake make time
+      - name: Build the current source and input generator
+        run: |
+          set -o pipefail
+          autoreconf -vfi 2>&1 | tee "$RUNNER_TEMP/ex9-evidence/autoreconf.log"
+          ./configure FC=gfortran-14 FCFLAGS="-O2 -fopenmp" \
+            2>&1 | tee "$RUNNER_TEMP/ex9-evidence/configure.log"
+          make -j2 2>&1 | tee "$RUNNER_TEMP/ex9-evidence/build.log"
+          python3 -B tests/scientific_applications/capture_build.py \
+            --source-root "$PWD" --exe "$PWD/source/QS3ED2" \
+            --out "$RUNNER_TEMP/ex9-evidence/build.json"
+      - name: Recompute the complete example with an explicit 30-minute deadline
+        run: |
+          python3 -B - <<'PY'
+          import datetime
+          import json
+          import os
+          from pathlib import Path
+          import subprocess
+          import sys
+          import time
+
+          evidence = Path(os.environ['RUNNER_TEMP']) / 'ex9-evidence'
+          now = lambda: datetime.datetime.now(datetime.timezone.utc).isoformat()
+          started = now()
+          clock = time.monotonic()
+          command = ['timeout', '--signal=TERM', '--kill-after=30s', '1800s',
+                     '/usr/bin/time', '-v', '-o', str(evidence / 'wrapper-resource.txt'),
+                     'sh', 'tests/run_ex9_reproducibility.sh']
+          process = subprocess.Popen(command)
+          while True:
+              try:
+                  code = process.wait(timeout=30)
+                  break
+              except subprocess.TimeoutExpired:
+                  print('EX9_RUNNING elapsed_seconds={:.0f}'.format(time.monotonic() - clock),
+                        flush=True)
+                  output = Path('examples/cubic_sp_HB/output.dat')
+                  if output.is_file():
+                      lines = output.read_text(errors='replace').splitlines()
+                      for line in lines[-3:]:
+                          print('EX9_PROGRESS ' + line, flush=True)
+          execution = dict(command=command, returncode=code,
+                           status='PASS' if code == 0 else 'FAIL',
+                           timeout=True if code == 124 else (None if code == 137 else False),
+                           termination_note=('SIGKILL: deadline escalation or external kill; cause unconfirmed'
+                                             if code == 137 else None), started_utc=started,
+                           ended_utc=now(), wall_seconds=time.monotonic() - clock,
+                           timing_scope='Full example wrapper including comparison and evidence copying')
+          (evidence / 'execution.json').write_text(json.dumps(execution, indent=2) + '\n')
+          print('EX9_WRAPPER_RETURN {}'.format(code), flush=True)
+          sys.exit(0 if code == 0 else 1)
+          PY
+      - name: Preserve raw files and bind the run to source and build evidence
+        if: always()
+        run: |
+          python3 -B - <<'PY'
+          import hashlib
+          import json
+          import math
+          import os
+          from pathlib import Path
+          import platform
+          import re
+          import shutil
+          import subprocess
+          import sys
+
+          root = Path.cwd()
+          evidence = Path(os.environ['RUNNER_TEMP']) / 'ex9-evidence'
+          evidence.mkdir(parents=True, exist_ok=True)
+          def digest(path):
+              h = hashlib.sha256()
+              with path.open('rb') as stream:
+                  for block in iter(lambda: stream.read(1024 * 1024), b''):
+                      h.update(block)
+              return h.hexdigest()
+          def load(path):
+              return json.loads(path.read_text()) if path.is_file() else {}
+          def git(*args):
+              return subprocess.check_output(['git'] + list(args), universal_newlines=True).strip()
+          output = root / 'examples/cubic_sp_HB'
+          if output.is_dir():
+              shutil.copytree(str(output), str(evidence / 'raw-output'))
+          source_files = sorted((root / 'source').glob('*.f90')) + [
+              root / name for name in (
+                  'input/input.dat', 'script_cubic_sp_HB/mk_input.f90',
+                  'script_cubic_sp_HB/input_param.dat', 'script_cubic_sp_HB/list_ij_cf.dat',
+                  'script_cubic_sp_HB/run.sh', 'tests/run_ex9_reproducibility.sh',
+                  'tests/verify_ex9.py', 'tests/scientific_applications/capture_build.py',
+                  '.github/workflows/ex9-reproduction.yml')]
+          source_hashes = {}
+          for path in source_files:
+              relative = path.relative_to(root)
+              destination = evidence / 'source-snapshot' / relative
+              destination.parent.mkdir(parents=True, exist_ok=True)
+              shutil.copyfile(str(path), str(destination))
+              source_hashes[str(relative)] = digest(path)
+          source_matches_checkout = all(
+              hashlib.sha256(subprocess.check_output(['git', 'show', 'HEAD:' + name])).hexdigest() == value
+              for name, value in source_hashes.items())
+          executables = {}
+          for relative in ('source/QS3ED2', 'script_cubic_sp_HB/mk_input'):
+              path = root / relative
+              if path.is_file():
+                  executables[relative] = digest(path)
+                  destination = evidence / 'executables' / path.name
+                  destination.parent.mkdir(parents=True, exist_ok=True)
+                  shutil.copyfile(str(path), str(destination))
+          execution = load(evidence / 'execution.json')
+          comparison = load(evidence / 'native-audit/comparison.json')
+          build = load(evidence / 'build.json')
+          build_matches = (build.get('schema') == 'ed2-native-build-v1' and
+                           build.get('executable_sha256') == executables.get('source/QS3ED2') and
+                           bool(build.get('source_sha256')) and
+                           all(source_hashes.get(k) == v
+                               for k, v in build.get('source_sha256', {}).items()))
+          files = ('eigenvalues.dat', 'local_mag.dat', 'two_body_cf_xyz.dat', 'two_body_cf_z+-.dat')
+          (evidence / 'historical-reference').mkdir()
+          for name in files:
+              shutil.copyfile(str(root / 'examples/ref_data/cubic_sp_HB' / name),
+                              str(evidence / 'historical-reference' / name))
+          all_outputs = all((evidence / 'raw-output' / name).is_file() for name in files)
+          # ALG=1 computes these diagnostics in memory even with wr_wf=0.
+          # Retain the printed values; the established verifier's acceptance
+          # criteria remain unchanged. No independent saved-vector check is implied.
+          native_diagnostics = dict(status='NOT_RETAINED', source='raw-output/output.dat',
+                                    acceptance_gate=False, values={}, parse_issues=[])
+          native_output = evidence / 'raw-output/output.dat'
+          if native_output.is_file():
+              native_text = native_output.read_text(errors='replace')
+              labels = {
+                  'residual_norm': r'^Residual norm \|\|H psi - E psi\|\|\s*=\s*(\S+)\s*$',
+                  'reported_energy_expectation': r'^\s*<GS\| H \|GS>\s*=\s*(\S+)\s*$',
+                  'reported_ritz_energy': r'^E_0\s*=\s*(\S+)\s*$'}
+              for key, pattern in labels.items():
+                  matches = re.findall(pattern, native_text, re.MULTILINE)
+                  try:
+                      if len(matches) != 1:
+                          raise ValueError('expected exactly one printed value')
+                      value = float(matches[0].replace('D', 'E').replace('d', 'e'))
+                      if not math.isfinite(value):
+                          raise ValueError('non-finite printed value')
+                      native_diagnostics['values'][key] = value
+                  except ValueError as error:
+                      native_diagnostics['parse_issues'].append(key + ': ' + str(error))
+              native_diagnostics['status'] = ('RECORDED' if not native_diagnostics['parse_issues']
+                                               else 'INCOMPLETE')
+          qualified = (type(execution.get('returncode')) is int and execution['returncode'] == 0 and
+                       execution.get('status') == 'PASS' and execution.get('timeout') is False and
+                       build_matches and source_matches_checkout and all_outputs and
+                       comparison.get('status') == 'PASS' and comparison.get('mode') == 'computed_vs_archive')
+          receipt = dict(
+              schema='ed2-ex9-candidate-reproduction-v1', status='PASS' if qualified else 'FAIL',
+              repository=os.environ['GITHUB_REPOSITORY'], checkout_commit=git('rev-parse', 'HEAD'),
+              checkout_tree=git('rev-parse', 'HEAD^{tree}'),
+              workflow_run_id=os.environ['GITHUB_RUN_ID'], workflow_attempt=os.environ['GITHUB_RUN_ATTEMPT'],
+              event=os.environ['GITHUB_EVENT_NAME'], python=platform.python_version(),
+              environment={key: os.environ.get(key) for key in
+                           ('OMP_NUM_THREADS', 'OMP_THREAD_LIMIT', 'OMP_DYNAMIC', 'OPENBLAS_NUM_THREADS',
+                            'MKL_NUM_THREADS', 'ED2_REPRESENTATIVE', 'GFORTRAN_UNBUFFERED_ALL')},
+              source_sha256=source_hashes, source_matches_checkout=source_matches_checkout,
+              executable_sha256=executables,
+              build_receipt_matches=build_matches, execution=execution,
+              all_four_output_files_present=all_outputs, comparison=comparison,
+              native_diagnostics=native_diagnostics,
+              scope={
+                  'energy_and_local_magnetization': 'PASS' if qualified else 'UNQUALIFIED',
+                  'both_complete_correlation_files': 'PASS' if qualified else 'UNQUALIFIED',
+                  'native_in_memory_diagnostics': native_diagnostics['status'],
+                  'independent_saved_vector_recheck': 'NOT_RUN', 'checkpoint_read_write': 'NOT_RUN',
+                  'performance_statistics': 'NOT_QUALIFIED',
+                  'reference_projection': 'Only the pinned historical ladder table; all four original files retained',
+                  'limitation': 'Single GNU configuration and known ex9 example; not a new independent Hamiltonian oracle'})
+          (evidence / 'provenance.json').write_text(json.dumps(receipt, indent=2, sort_keys=True) + '\n')
+          hashes = []
+          for path in sorted(evidence.rglob('*')):
+              if path.is_file() and path != evidence / 'SHA256SUMS':
+                  hashes.append('{}  {}'.format(digest(path), path.relative_to(evidence)))
+          (evidence / 'SHA256SUMS').write_text('\n'.join(hashes) + '\n')
+          print('EX9_CANDIDATE_{} files={}'.format(receipt['status'], len(hashes)))
+          sys.exit(0 if qualified else 1)
+          PY
+      - name: Keep complete native output, inputs, binaries, logs and receipts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ed2-ex9-candidate-gnu14
+          path: ${{ runner.temp }}/ex9-evidence/
+          if-no-files-found: error
+          retention-days: 30

@@ -11,6 +11,8 @@ on:
       - 'tests/lex_limits*'
       - 'tests/lex_resource_memory*'
       - 'tests/large_capacity/lex_capacity*'
+      - 'tests/large_capacity/lex_scale*'
+      - 'tests/large_capacity/lex_scale_data/**'
       - '.github/workflows/certified-lex-basis.yml'
   push:
     branches: [main]
@@ -22,6 +24,8 @@ on:
       - 'tests/lex_limits*'
       - 'tests/lex_resource_memory*'
       - 'tests/large_capacity/lex_capacity*'
+      - 'tests/large_capacity/lex_scale*'
+      - 'tests/large_capacity/lex_scale_data/**'
       - '.github/workflows/certified-lex-basis.yml'
   workflow_dispatch:
 
@@ -92,10 +96,20 @@ jobs:
           python3 -B tests/lex_resource_memory.py \
             --source "$PWD/source" --out "$RUNNER_TEMP/lex-memory" --fc gfortran-${{ matrix.gnu }}
           python3 -B tests/large_capacity/lex_capacity_test.py
+          python3 -B tests/large_capacity/lex_scale_test.py
       - name: Bounded end-to-end lex campaign smoke
         run: |
           ED2_FC=gfortran-${{ matrix.gnu }} python3 -B tests/large_capacity/lex_capacity.py \
             --profile smoke --out "$RUNNER_TEMP/lex-capacity-smoke" \
+            --memory-gib 2 --cpu-limit 2 --budget-seconds 600
+      - name: Frozen scaleup driver with dense oracle and returned-vector residual
+        env:
+          ED2_FC: gfortran-${{ matrix.gnu }}
+          ED2_FCFLAGS: '-O2 -fopenmp'
+          ED2_LIBS: '-llapack -lblas'
+        run: |
+          python3 -B tests/large_capacity/lex_scale.py \
+            --profile smoke --out "$RUNNER_TEMP/lex-scale-smoke" \
             --memory-gib 2 --cpu-limit 2 --budget-seconds 600
       - name: Upload the exact validation record
         if: always()
@@ -107,6 +121,7 @@ jobs:
             ${{ runner.temp }}/lex-limits/source_snapshot/
             ${{ runner.temp }}/lex-memory/**
             ${{ runner.temp }}/lex-capacity-smoke.tar.gz
+            ${{ runner.temp }}/lex-scale-smoke.tar.gz
             ${{ runner.temp }}/capacity-basis/audit.json
             ${{ runner.temp }}/capacity-basis/source-snapshot/
             ${{ runner.temp }}/lex-validation/audit.json

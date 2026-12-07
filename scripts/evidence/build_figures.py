@@ -27,6 +27,13 @@ SYNTHETIC_FIELDS = ["source_id", "case", "evidence_class", "status", "dimension"
                     "records", "rowptr_extent", "terminal_offset", "last_target",
                     "crosses_int32_offset", "actual_threads", "solver_status", "wall_seconds",
                     "peak_rss_kib", "peak_rss_bytes", "payload_bytes", "performance_qualified"]
+SCALEUP_FIELDS = LEX_FIELDS + ["basis_status", "hx_status", "checkpoint_status", "observables_status",
+                             "solver_seconds", "solver_steps", "energy_shifted", "energy_physical",
+                             "rayleigh_shifted", "shift", "residual", "psi_norm",
+                             "free_boson_lower_bound_shifted", "variational_upper_bound_shifted",
+                             "ground_bracket_width", "ground_state_certified",
+                             "numerical_bounds_interval_certified", "dimension_fraction_int32",
+                             "records_exceed_int32", "hx_block_spread", "hx_performance_eligible"]
 
 
 def write_json(path, data):
@@ -46,7 +53,8 @@ def captions(bundle):
              "They do not establish comparative performance, strong scaling, or a general "
              "interacting eigensolve at the signed-int32 endpoint.", ""]
     if bundle["lex_cases"]:
-        origin = next(v for v in bundle["sources"].values() if "lex" in v["evidence"]["schema"])
+        origin = next(v for v in bundle["sources"].values()
+                      if v["evidence"]["schema"] == "ed2-lex-capacity-evidence-derived-v1")
         data = origin["evidence"]
         lengths = data["coverage"]["hx_completed_lengths"]
         lines += ["## lex_dimensions", "",
@@ -70,6 +78,41 @@ def captions(bundle):
                   data["timing_qualification"]["note"] + " Actual native teams used %d threads. " %
                   data["run"]["actual_threads_per_large_case"] +
                   "No spread or speedup is inferred from this one campaign.", ""]
+    if bundle.get("lex_scaleup"):
+        origin = next(v for v in bundle["sources"].values()
+                      if v["evidence"]["schema"] == "ed2-lex-scaleup-evidence-derived-v1")
+        data = origin["evidence"]
+        lengths = data["coverage"]["hx_completed_lengths"]
+        solvers = data["coverage"]["solver_completed_lengths"]
+        lines += ["## scaleup_dimensions_memory", "",
+                  "One completed scaleup campaign for the periodic cubic spin-1/2 nearest-neighbor "
+                  "Heisenberg fixture (J=1), three spin flips, Gamma and trivial full Oh symmetry. "
+                  "Basis and cached Hx completed at L = %s. " % ", ".join(map(str, lengths)) +
+                  "Left: unreduced three-spin-flip sector and constructed reduced dimensions, with the signed-int32 "
+                  "index endpoint as a reference. Right: whole child-process peak RSS and resident "
+                  "lex-table payload. The payload is already included in RSS; the two curves must "
+                  "not be added. Points are actual completed cases, not extrapolated limits. " +
+                  data["run"]["memory_note"], "",
+                  "## scaleup_diagnostic_timings", "",
+                  "Left: basis and cache times in each same Hx/solver child; the conventional-Lanczos "
+                  "stage is shown only where it ran, at L = %s. " % ", ".join(map(str, solvers)) +
+                  "A missing solver point means NOT_RUN, never zero time. Group setup and basis "
+                  "enumeration are included in basis time, not added again. Right: median block "
+                  "time per Hx, from five blocks per child. " + data["timing_qualification"]["note"] +
+                  " Native teams used %d threads. " % data["run"]["actual_threads_per_large_case"] +
+                  "Duration/spread eligibility is a within-child diagnostic gate, not a repeat "
+                  "study or measured speedup. The L52 timing increase is retained without assigning "
+                  "a hardware or software cause.", "",
+                  "## scaleup_solver_checks", "",
+                  "Returned-vector checks for the completed conventional-Lanczos cases only. "
+                  "Left: absolute residual norm and the difference between the reported shifted "
+                  "energy and a fresh Hx Rayleigh quotient. The acceptance thresholds are "
+                  "residual <= 1e-6 J, energy/Rayleigh difference <= 1e-8 J, and norm error <= 1e-10. "
+                  "Right: the runner's numerical comparison width between an analytic free-boson "
+                  "lower bound and Rayleigh value plus 1e-9 J. This width is not an eigenpair residual, "
+                  "a statistical error bar, or an interval-certified ground-state energy error. "
+                  "A small residual alone does not prove that the selected state is the lowest "
+                  "eigenstate. Checkpoint and observable calculations were not run.", ""]
     if bundle["spin_capacity"] or bundle["synthetic_capacity"]:
         origin = next(v for v in bundle["sources"].values() if "lex" not in v["evidence"]["schema"])
         data = origin["evidence"]
@@ -116,8 +159,11 @@ def build(inputs, out, raw_roots=None, make_figures=True):
                     else verify_raw(data, raw_roots[path.name]))
         bundle["sources"][path.name] = {"input_sha256": sha256(path), "evidence": data,
                                       "raw_verification": verified}
-        for key, rows in zip(("lex_cases", "spin_capacity", "synthetic_capacity"), tables):
-            bundle[key].extend(rows)
+        if data["schema"] == "ed2-lex-scaleup-evidence-derived-v1":
+            bundle.setdefault("lex_scaleup", []).extend(tables[0])
+        else:
+            for key, rows in zip(("lex_cases", "spin_capacity", "synthetic_capacity"), tables):
+                bundle[key].extend(rows)
     require(bool(schemas), "at least one audited input is required")
     require(set(raw_roots) <= set(bundle["sources"]), "raw directory has no matching input basename")
     out = Path(out)
@@ -129,6 +175,8 @@ def build(inputs, out, raw_roots=None, make_figures=True):
                                        ("spin_capacity.csv", bundle["spin_capacity"], SPIN_FIELDS),
                                        ("synthetic_capacity.csv", bundle["synthetic_capacity"], SYNTHETIC_FIELDS)):
             write_csv(out / filename, rows, fields)
+        if bundle.get("lex_scaleup"):
+            write_csv(out / "lex_scaleup.csv", bundle["lex_scaleup"], SCALEUP_FIELDS)
         (out / "CAPTIONS.md").write_text(captions(bundle), encoding="utf-8")
         renderer = {"status": "NOT_REQUESTED"}
         if make_figures:
@@ -142,7 +190,8 @@ def build(inputs, out, raw_roots=None, make_figures=True):
                     "source_json_sha256": {k: v["input_sha256"] for k, v in bundle["sources"].items()},
                     "producer_sha256": {name: sha256(code / name) for name in
                                         ("build_figures.py", "normalize.py", "render.py")},
-                    "rows": {k: len(bundle[k]) for k in ("lex_cases", "spin_capacity", "synthetic_capacity")},
+                    "rows": {k: len(bundle[k]) for k in
+                             ("lex_cases", "spin_capacity", "synthetic_capacity", "lex_scaleup") if k in bundle},
                     "artifacts": {p.name: sha256(p) for p in sorted(out.iterdir()) if p.is_file()}}
         write_json(out / "manifest.json", manifest)
         (out / "SHA256SUMS").write_text("".join("%s  %s\n" % (sha256(p), p.name)
@@ -158,7 +207,7 @@ def build(inputs, out, raw_roots=None, make_figures=True):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--input", action="append", help="Reviewed capacity evidence JSON; repeat for both classes")
+    parser.add_argument("--input", action="append", help="Reviewed capacity evidence JSON; repeat for distinct schemas")
     parser.add_argument("--out", required=True, help="New output directory; existing paths are refused")
     parser.add_argument("--no-figures", action="store_true", help="Use only the Python standard library")
     parser.add_argument("--verify-raw", action="append", default=[], metavar="INPUT_BASENAME=RUN_DIR",
@@ -173,7 +222,8 @@ def main():
             raw_roots[name] = directory
         root = Path(__file__).resolve().parents[2]
         inputs = args.input or [root / "docs/vp/data/capacity-node384-20261207.json",
-                                root / "docs/vp/data/lex-capacity-node384-20261207.json"]
+                                root / "docs/vp/data/lex-capacity-node384-20261207.json",
+                                root / "docs/vp/data/lex-scaleup-node384-20261207.json"]
         manifest = build(inputs, args.out, raw_roots, not args.no_figures)
         print("ED2_EVIDENCE_EXPORT_PASS " + json.dumps(manifest["rows"], sort_keys=True))
         return 0

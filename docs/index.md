@@ -22,7 +22,7 @@ and numerical checks needed for scientific calculations.
 | Choose cache settings and estimate memory | [Performance and memory](user-guide/performance-and-memory.md), [archived caching study](vp/wk_dim_scaling.md) |
 | Interpret or reproduce performance results | [Performance evaluation and reproducibility](vp/benchmark-methodology.md) |
 | Regenerate evidence tables and figures | [Audited figure pipeline](vp/reproducible-figures.md) |
-| Assess demonstrated single-node size limits | [Index-endpoint capacity](vp/single-node-capacity.md), [recorded lex symmetry capacity](vp/lex-capacity-results.md) |
+| Assess demonstrated single-node size limits | [Index-endpoint capacity](vp/single-node-capacity.md), [recorded lex symmetry capacity](vp/lex-capacity-results.md), [large interacting eigensolves](vp/lex-scaleup-results.md) |
 | Verify and cite a calculation | [Release qualification](reference/release-qualification.md), [citation and versioning](reference/citation-versioning.md) |
 | Prepare the next reviewed source snapshot | [Release candidate preparation](reference/release-candidate-plan.md) |
 

@@ -67,6 +67,59 @@ def figures(bundle, out):
         fig.suptitle("Recorded diagnostic timings from one campaign", fontsize=11)
         save(fig, "lex_diagnostic_timings", "Single-run diagnostic timings; no speedup or confidence interval")
 
+    scaleup = bundle.get("lex_scaleup", [])
+    if scaleup:
+        x = [r["length"] for r in scaleup]
+        solvers = [r for r in scaleup if r["solver_status"] == "PASS"]
+        sx = [r["length"] for r in solvers]
+        fig, axes = plt.subplots(1, 2, figsize=(10.2, 4.1))
+        axes[0].semilogy(x, [r["raw_dimension"] for r in scaleup], "o-", label="Unreduced three-flip sector")
+        axes[0].semilogy(x, [r["dimension"] for r in scaleup], "s-", label="Constructed reduced basis")
+        axes[0].axhline(2147483647, color="0.4", linestyle=":", label="Signed-int32 index endpoint")
+        axes[0].set(ylabel="Dimension", title="Completed construction through L%d" % max(x))
+        axes[1].plot(x, [r["peak_rss_bytes"] / 1024.0 ** 3 for r in scaleup], "o-",
+                     label="Whole child: peak RSS")
+        axes[1].plot(x, [r["table_bytes"] / 1024.0 ** 3 for r in scaleup], "s--",
+                     label="Resident lex-table payload")
+        axes[1].set(ylabel="Memory (GiB)", title="RSS and included array payload", ylim=(0, None))
+        for ax in axes:
+            ax.set(xlabel="Cubic side length L", xticks=x)
+            ax.legend(fontsize=8)
+            ax.grid(alpha=0.25)
+        save(fig, "scaleup_dimensions_memory", "Scaleup dimensions and memory; no extrapolated capacity limit")
+
+        fig, axes = plt.subplots(1, 2, figsize=(10.2, 4.1))
+        axes[0].semilogy(x, [r["basis_seconds"] for r in scaleup], "o-", label="Basis, including setup")
+        axes[0].semilogy(x, [r["cache_seconds"] for r in scaleup], "s-", label="Cache construction")
+        axes[0].semilogy(sx, [r["solver_seconds"] for r in solvers], "D", label="Solver (completed cases)")
+        axes[0].set(ylabel="Stage wall time (s)", title="Same-child phase timings")
+        axes[0].legend(fontsize=8)
+        axes[1].semilogy(x, [r["hx_seconds"] * 1000 for r in scaleup], "o-", color="#6b4c9a")
+        axes[1].set(ylabel="Median block time per Hx (ms)", title="Five blocks per child; one campaign")
+        for ax in axes:
+            ax.set(xlabel="Cubic side length L", xticks=x)
+            ax.grid(alpha=0.25)
+        save(fig, "scaleup_diagnostic_timings", "Scaleup single-campaign diagnostic timings; no comparative speedup")
+
+        fig, axes = plt.subplots(1, 2, figsize=(10.2, 4.1))
+        axes[0].semilogy(sx, [r["residual"] for r in solvers], "o", label="Returned-vector residual")
+        mismatch = [abs(r["energy_shifted"] - r["rayleigh_shifted"]) for r in solvers]
+        # A genuinely zero mismatch is displayed at zero on a symmetric log
+        # axis, never replaced with an invented positive measurement.
+        axes[0].plot(sx, mismatch, "s", label="Energy/Rayleigh difference")
+        axes[0].set_yscale("symlog", linthresh=1e-16)
+        axes[0].axhline(1e-6, color="0.5", linestyle=":", linewidth=1)
+        axes[0].axhline(1e-8, color="0.5", linestyle="--", linewidth=1)
+        axes[0].set(ylabel="Absolute error check (J)", title="Residual gate 1e-6; energy gate 1e-8")
+        axes[0].legend(fontsize=8)
+        axes[1].semilogy(sx, [r["ground_bracket_width"] for r in solvers], "D", color="#8a5b26")
+        axes[1].set(ylabel="Numerical lower/upper comparison width (J)",
+                    title="Analytic-bound comparison\nNot an interval-certified error bar")
+        for ax in axes:
+            ax.set(xlabel="Cubic side length L (solver cases)", xticks=sx)
+            ax.grid(alpha=0.25)
+        save(fig, "scaleup_solver_checks", "Returned-vector accuracy checks and separate numerical bound comparison")
+
     spin, synthetic = bundle["spin_capacity"], bundle["synthetic_capacity"]
     if spin or synthetic:
         fig, axes = plt.subplots(1, 2, figsize=(9.2, 4.1))

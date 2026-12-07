@@ -64,6 +64,7 @@ nav:
       - OpenMP scaling: vp/openmp-scaling.md
       - Single-node capacity: vp/single-node-capacity.md
       - Recorded lex capacity results: vp/lex-capacity-results.md
+      - Recorded large interacting eigensolves: vp/lex-scaleup-results.md
       - Rebuild figures from audited evidence: vp/reproducible-figures.md
       - Hamiltonian caching and wk_dim scaling (archived): vp/wk_dim_scaling.md
   - Theory / Algorithms:
@@ -83,6 +84,7 @@ nav:
           - Faster exact lex setup: development/exact-lex-setup-v5.md
           - Configurable lex resource limits: development/lex-resource-limits.md
           - PRESTO lex capacity campaign: development/lex-capacity-presto.md
+          - Reproduce the frozen scaleup experiment: development/lex-scaleup-reproduction.md
       - Hamiltonian construction and action:
           - Complex CSR implementation: development/generic-complex-csr-main.md
           - Coefficient-certified cache capacity: development/coefficient-certified-cache-cap-main.md
