@@ -83,6 +83,14 @@ EXTRA_DIST = \
   docs/vp/data/hxbracket-31838-timings.csv \
   docs/vp/data/hxbracket-31838-provenance.json \
   scripts/evidence/check_hxbracket_31838.py \
+  docs/vp/data/stage14-trials.csv \
+  docs/vp/data/stage14-summary.csv \
+  docs/vp/data/stage14-pairs.csv \
+  docs/vp/data/stage14-31851-trials.csv \
+  docs/vp/data/stage14-31851-summary.csv \
+  docs/vp/data/stage14-31851-pairs.csv \
+  docs/vp/data/stage14-provenance.json \
+  scripts/evidence/check_stage14.py \
   docs/vp/basis-construction.md \
   docs/vp/hamiltonian-caching.md \
   docs/vp/openmp-scaling.md \

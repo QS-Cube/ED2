@@ -113,6 +113,8 @@ jobs:
         run: python3 scripts/evidence/check_basis_v5_summary.py
       - name: Recheck Hx reference eligibility and retained NUMA observations
         run: python3 scripts/evidence/check_hxbracket_31838.py
+      - name: Recheck historical Stage 14 and current-source timing tables
+        run: python3 scripts/evidence/check_stage14.py
       - name: Rebuild all figures from recorded inputs
         run: |
           python scripts/evidence/build_figures.py \

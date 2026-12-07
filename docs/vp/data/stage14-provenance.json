@@ -1,0 +1,49 @@
+{
+  "schema": "ed2-stage14-retained-tables-v1",
+  "qualification": "SEPARATE_HISTORICAL_AND_CURRENT_MATCHED_CONFIGURATION_COHORTS",
+  "historical": {
+    "archive_sha256": "7bf711ab28f323b1992697c36ae5ac918aa708f63fc1f7274319c38d4e01a076",
+    "files_rehashed": 781,
+    "trials": 50,
+    "solved": 49,
+    "basis_only": 1,
+    "old_ed2": "2bf0ea851170b4ec25b445d73cce07828005b862",
+    "old_pr16": "9692d8b1fd903bcb7b1b67a5f180c57430702510",
+    "jobs": [
+      "27721.jpmjpr1911",
+      "27722.jpmjpr1911",
+      "27723.jpmjpr1911",
+      "27725.jpmjpr1911",
+      "27879.jpmjpr1911"
+    ],
+    "max_oracle_delta_J": 2.4806467990856618e-9
+  },
+  "current": {
+    "job": "31851.jpmjpr1911",
+    "archive_sha256": "01ea7d4b991037c8d9583d0f6c942516b92aeb5eac1348aed6efb2999f6b649f",
+    "frozen_source": "138162edcf22b88eb997201a97bd1e86f2555327",
+    "reviewed_main": "81abfb134027785d9e255c91f18309b36cb65252",
+    "source_archive_sha256": "b3885f77966fa76411ab37f5e64d32f9129e8d55b1a5eefbbb8ee9a2bc70e921",
+    "runner_sha256": "ac8110f2895c0a922000009922447813a41726b2af7916c278ae9dd35fede021",
+    "source_members": 397,
+    "git_blobs": 12,
+    "compiled_sources": 10,
+    "binary_receipts": 3,
+    "trial_files": 336,
+    "old_deck_checks": 96,
+    "trials": 21,
+    "warmups": 3,
+    "measured": 18,
+    "readback_byte_identical": true,
+    "max_oracle_delta_J": 5.638867150992155e-11,
+    "max_native_residual_J": 8.787387792808592e-7,
+    "energy_span_J": 4.547473508864641e-13,
+    "paired_default_over_lex": 3.5928359566086114,
+    "paired_default_over_lex_csr": 3.4933999757181557
+  },
+  "limitations": [
+    "Raw archives retained separately; table validator is not archive replay or native execution.",
+    "Native final vectors absent. Independent orbit energy belongs to the selected sector.",
+    "Current binary and frozen source do not identify a published release. Historical XDiag is adapted with external projection; separate jobs, resource allocations and missing library/patch bytes preclude a matched stock-library speedup. Current random initializations are not seed-matched."
+  ]
+}

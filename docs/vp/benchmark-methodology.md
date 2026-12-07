@@ -215,3 +215,94 @@ than transcribing independent versions of the numbers.
 The [release qualification](../reference/release-qualification.md)
 and [citation and versioning](../reference/citation-versioning.md)
 pages describe the distinct software-release and citation requirements.
+
+## 1000-site XXZ workflow comparison
+
+Use the same periodic spin-1/2 cubic lattice, 9000 undirected bonds,
+three flips and zero fields in these two distinct campaigns.
+The axial and face-diagonal couplings (Jxy,Jzz)/J are (1,0.77)
+and (0.31,0.19). Raw dimension 166167000, translation-only
+dimension 166167, and Gamma/O_h A1g dimension 4299.
+The independent anchored-triple orbit calculation gives
+E/J = 847.3078940655171 (residual 6.33e-13 J).
+Its matrix has 193791 distinct nonzeros.
+
+### Current numerical source (31851)
+
+The independently checked distribution at
+`138162edcf22b88eb997201a97bd1e86f2555327` matches the reviewed
+fork main `81abfb134027785d9e255c91f18309b36cb65252` on ten
+production Fortran files, configure.ac and source/Makefile.am;
+the full distribution trees are not identical. All 12 files in each
+of the eight historical ED2/PR16 full input decks match the current
+deck. ALG=1, MNTE=64, wk_dim=4299, no observable/vector output.
+Job 31851 on node02 uses GNU Fortran 8.5.0, -O2 -fopenmp, one BLAS
+worker, 16 selected CPUs (0-15, NUMA node 0) and close binding.
+The separate 16-worker probe validates the selected placement, not
+each native kernel's team. PBS reports 96 cores, 64 GiB and exclhost.
+
+| Lane | Median wall (s) | Range (s) | Median RSS (MiB) | Maximum residual (J) |
+| --- | ---: | --- | ---: | ---: |
+| Default colex/padded | 0.545511 | 0.540280-0.549065 | 16.41 | 8.7874e-7 |
+| Lex/padded | 0.151842 | 0.149941-0.163171 | 24.63 | 5.8408e-7 |
+| Lex/direct spool CSR | 0.155865 | 0.155065-0.158045 | 25.70 | 4.8320e-7 |
+
+All 21 processes passed: three warmups and six timed rounds, using
+all six lane-order permutations. Median of within-round default/lex
+ratios is 3.5928 (3.3458-3.6264); default/lex-CSR is 3.4934
+(3.4557-3.5207); lex-padded/lex-CSR is 0.9753 (0.9610-1.0463).
+This is a process-to-answer comparison, with normal random starts
+and 65-70 steps rather than identical Krylov vectors or fixed Hx
+counts. CSR has no further median-time advantage for this small
+block. Lex reports 498501 anchored candidates, and the CSR retains
+235865 ordered records, including duplicates. Maximum energy
+difference from the independent sector reference is 5.64e-11 J
+over all 21 trials; energy span 4.55e-13 J. Native final vectors
+were not retained. Re-audit reproduced the original readback
+byte-for-byte, 397 source members, 12 Git blobs, 10 compiled source
+digests, 3 executable digests, 336 trial file digests and 96 old deck
+matches. Library digests are receipts, not rehashed library bytes.
+
+### Historical workflows (November)
+
+The independently reviewed archive retains 50 trials (49 eigenpair,
+one basis-only), 781 collected files, and independent orbit/energy
+checks. The following full-workload observations exclude one warmup
+per lane and use three timed runs, each with a configured 16-worker
+setting. The old source commits are 2bf0ea85 (official) and 9692d8b1
+(experimental PR16), not the December numerical source.
+
+| Route | Process median (s) | Median RSS (MiB) | Host |
+| --- | ---: | ---: | --- |
+| Old official ED2 | 28.838177 | 15.83 | node05 |
+| Experimental PR16 | 0.288389 | 20.91 | node06 |
+| QuSpin 1.0.1 | 1806.264798 | 230.79 | node05 |
+| Adapted XDiag 0.6.0 | 1975.631018 | 138620.86 | node05 |
+
+QuSpin uses a general spin basis, sparse assembly and SciPy ARPACK.
+The adapted XDiag route uses a dynamic-mask patch, translation-only
+CSR, external O_h projection and Armadillo/ARPACK; it is not the
+stock XDiag eigensolver. Its reported RSS (135.37 GiB) exceeds the
+archived PBS template's 64 GB request; actual granted memory and
+per-kernel placement are unavailable. The old ED2 executable bytes,
+XDiag patch bytes and linked library bytes are absent. A separate
+fixed-order same-node old ED2/PR16 job (27879) has four pairs,
+median ratio 99.9351; this is not a current-source comparison.
+Do not use historical/current absolute timings to assert paired
+cross-library speedups or rank stock libraries.
+
+Retained tables: historical [trials](data/stage14-trials.csv),
+[summary](data/stage14-summary.csv), [pairs](data/stage14-pairs.csv);
+current [trials](data/stage14-31851-trials.csv),
+[summary](data/stage14-31851-summary.csv),
+[pairs](data/stage14-31851-pairs.csv).
+See [provenance](data/stage14-provenance.json) for archive identities,
+audit counts and qualifications. Run:
+
+```bash
+python3 scripts/evidence/check_stage14.py
+```
+
+This validates the retained tables and recomputes the separate
+aggregates; it does not rerun native calculations or rehash the
+original archives.
