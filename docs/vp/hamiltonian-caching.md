@@ -136,7 +136,7 @@ operator loop. See [cached action qualification](../development/cached-hamiltoni
 
 ## Regenerate the historical wk_dim study
 
-The [archived wk_dim study](wk_dim_scaling.md) uses Example 9:
+The [current and archived wk_dim studies](wk_dim_scaling.md) use Example 9:
 a periodic $10^3$ spin-half isotropic nearest-neighbour model,
 three flipped spins, zero momentum and even coordinate reflection
 parities, with $D=23,719$. Preserve this physical input when
@@ -213,7 +213,7 @@ The development regression drivers include
 `tests/cpc_cache_hotpath_regression.py`. Consult the exact source
 revision and CI results; test existence is not a test pass.
 
-The archived figure is unchanged. A new measured wk_dim plot,
+The archived figure is unchanged. Job 31789 supplies a qualified current-source wk_dim plot and five-path comparison; see [the measured results](wk_dim_scaling.md#current-source-benchmark-presto-job-31789). Any further
 construction comparison, and any PRESTO-specific speedup require
 the audited run-level evidence and plotting provenance described
 in the performance methodology. Do not combine measurements

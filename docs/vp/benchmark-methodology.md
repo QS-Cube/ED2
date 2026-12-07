@@ -23,7 +23,7 @@ For numerical correctness and physical equivalence, consult
 | [Single-node capacity](single-node-capacity.md) | Reduced dimension, record count, memory budget | Completed stages, integer/array bounds, measured RSS and scheduler allocation |
 | Independent software comparison | Implementation under equivalent model and resource constraints | Matched physical space and target accuracy, phase-specific and end-to-end times |
 
-The [historical caching study](wk_dim_scaling.md) retains the original
+The [caching study](wk_dim_scaling.md) reports the qualified job-31789 benchmark and retains the original
 figure and its evidence limitations. The [basis setup notes](../development/exact-lex-setup-v5.md),
 [cache action notes](../development/cached-hamiltonian-hotpaths.md), and
 [capacity qualification](../development/near-int32-capacity.md) describe

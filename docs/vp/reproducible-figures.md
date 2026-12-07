@@ -135,3 +135,7 @@ python3 tests/test_evidence_pipeline.py
 The tests cover evidence rejection as well as accepted sizes and exact table
 provenance. For future timing studies, retain the broader requirements in the
 [benchmark methodology](benchmark-methodology.md).
+
+## Current-source cache benchmark
+
+Job 31789 uses a separate reviewed CSV schema. See [the cache results](wk_dim_scaling.md) for its timing and physics scope. Run `python3 scripts/evidence/check_wkdim_31789.py` to recheck the 30 trial rows, 90 timing blocks, paired summary, and hashes of the two reviewed manuscript SVGs. This does not rerun the native benchmark or regenerate the SVGs.
