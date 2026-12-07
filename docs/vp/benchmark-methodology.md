@@ -2,9 +2,9 @@
 
 ED2's performance depends on the retained physical space, symmetry group,
 Hamiltonian representation, eigensolver, and machine. This page defines the
-comparison procedure for the performance studies. It does not report a new
-measured speedup or imply that every development option is available in a
-tagged release.
+comparison procedure for the performance studies and reports qualified
+measurements with their source identities and limitations. Development
+options described here are not necessarily available in a tagged release.
 
 For parameter selection and resource estimates, start with the
 [performance and memory guide](../user-guide/performance-and-memory.md).
@@ -226,6 +226,8 @@ dimension 166167, and Gamma/O_h A1g dimension 4299.
 The independent anchored-triple orbit calculation gives
 E/J = 847.3078940655171 (residual 6.33e-13 J).
 Its matrix has 193791 distinct nonzeros.
+The independent construction is diagonalized with SciPy ARPACK,
+the same eigensolver family used by the historical QuSpin workflow.
 
 ### Current numerical source (31851)
 
@@ -236,10 +238,14 @@ production Fortran files, configure.ac and source/Makefile.am;
 the full distribution trees are not identical. All 12 files in each
 of the eight historical ED2/PR16 full input decks match the current
 deck. ALG=1, MNTE=64, wk_dim=4299, no observable/vector output.
-Job 31851 on node02 uses GNU Fortran 8.5.0, -O2 -fopenmp, one BLAS
-worker, 16 selected CPUs (0-15, NUMA node 0) and close binding.
+Job 31851 on node02 uses GNU Fortran 8.5.0, -O2 -fopenmp, BLAS
+configured for one worker, 16 selected CPUs (0-15, NUMA node 0)
+and close binding.
 The separate 16-worker probe validates the selected placement, not
 each native kernel's team. PBS reports 96 cores, 64 GiB and exclhost.
+The monotonic elapsed timer covers the blocking process launch through
+exit, including the GNU time wrapper; compilation and input staging
+are outside it. RSS is GNU time's per-process maximum resident set size.
 
 | Lane | Median wall (s) | Range (s) | Median RSS (MiB) | Maximum residual (J) |
 | --- | ---: | --- | ---: | ---: |
@@ -303,6 +309,8 @@ audit counts and qualifications. Run:
 python3 scripts/evidence/check_stage14.py
 ```
 
-This validates the retained tables and recomputes the separate
-aggregates; it does not rerun native calculations or rehash the
-original archives.
+This validates the retained tables, recomputes the separate aggregates,
+and checks the derived counts and statistics in the provenance JSON.
+It does not rerun native calculations or rehash the original archives.
+The raw archive filenames and hashes identify separately retained
+evidence; they do not imply a public download location.

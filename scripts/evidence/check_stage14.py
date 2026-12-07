@@ -3,6 +3,7 @@
 import csv
 import hashlib
 import itertools
+import json
 import math
 from pathlib import Path
 from statistics import median
@@ -113,7 +114,26 @@ def main():
         eq(n(r, "default_over_lex_padded"), t["default"] / t["lex_padded"])
         eq(n(r, "default_over_lex_csr_spool"), t["default"] / t["lex_csr_spool"])
         eq(n(r, "lex_padded_over_lex_csr_spool"), t["lex_padded"] / t["lex_csr_spool"])
-    print("ED2_STAGE14_TABLES_PASS: 50 historical trials; 21 current trials; separate historical and current ratios")
+    # These fields are derived from retained tables. Archive/source identities
+    # and audit receipts require the separate raw-archive re-audit.
+    provenance = json.loads((DATA / "stage14-provenance.json").read_text())
+    check(provenance["schema"] == "ed2-stage14-retained-tables-v1", "provenance schema")
+    historical, current = provenance["historical"], provenance["current"]
+    for key, value in (("trials", len(old)),
+                       ("solved", sum(r["status"] == "PASS" for r in old)),
+                       ("basis_only", sum(r["status"] == "BASIS_ONLY" for r in old))):
+        eq(n(historical, key), value)
+    eq(n(historical, "max_oracle_delta_J"),
+       max(n(r, "oracle_delta_J") for r in old if r["status"] == "PASS"))
+    for key, value in (("trials", len(now)), ("measured", len(measured)),
+                       ("warmups", sum(r["phase"] == "warmup" for r in now))):
+        eq(n(current, key), value)
+    eq(n(current, "max_oracle_delta_J"), max(series(now, "oracle_abs_delta_J")))
+    eq(n(current, "max_native_residual_J"), max(series(now, "residual_J")))
+    eq(n(current, "energy_span_J"), max(series(now, "energy_J")) - min(series(now, "energy_J")))
+    eq(n(current, "paired_default_over_lex"), median(series(pairs, "default_over_lex_padded")))
+    eq(n(current, "paired_default_over_lex_csr"), median(series(pairs, "default_over_lex_csr_spool")))
+    print("ED2_STAGE14_TABLES_PASS: 50 historical trials; 21 current trials; separate ratios and derived provenance")
 
 
 if __name__ == "__main__":

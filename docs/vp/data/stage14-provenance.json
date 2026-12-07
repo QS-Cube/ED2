@@ -2,6 +2,7 @@
   "schema": "ed2-stage14-retained-tables-v1",
   "qualification": "SEPARATE_HISTORICAL_AND_CURRENT_MATCHED_CONFIGURATION_COHORTS",
   "historical": {
+    "archive_filename": "ED2_STAGE14_RECOVERY_20261208T071921.tar.gz",
     "archive_sha256": "7bf711ab28f323b1992697c36ae5ac918aa708f63fc1f7274319c38d4e01a076",
     "files_rehashed": 781,
     "trials": 50,
@@ -20,6 +21,7 @@
   },
   "current": {
     "job": "31851.jpmjpr1911",
+    "archive_filename": "stage14-latest-publication-31851.jpmjpr1911.tar.gz",
     "archive_sha256": "01ea7d4b991037c8d9583d0f6c942516b92aeb5eac1348aed6efb2999f6b649f",
     "frozen_source": "138162edcf22b88eb997201a97bd1e86f2555327",
     "reviewed_main": "81abfb134027785d9e255c91f18309b36cb65252",
