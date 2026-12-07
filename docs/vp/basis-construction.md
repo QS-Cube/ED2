@@ -208,3 +208,40 @@ establish performance of a later capacity-enabled build or a tagged
 release. New local or PRESTO timing figures should be added only after
 the source and individual runs have been reconciled with the numerical
 audit, with the complete eligible comparison set retained.
+
+
+## Recovered PRESTO v4/v5 aggregate comparison (provisional)
+
+The earlier audited summary of PRESTO jobs 31552–31554 is available as a
+[recovered table](data/basis-v5-31552-31554-recovered-summary.csv), with
+[provenance and limitations](data/basis-v5-31552-31554-provenance.json).
+This review has not recovered the original archive, so these are
+previously audited aggregates, not a new raw archive audit or measurements
+of the later frozen candidate.
+
+For the 1728-site, three-flip cubic fixture (L=12), job 31553 reports three
+timed samples per version and symmetry at 96 recorded threads.
+See [PR #45](https://github.com/ueda1984/ED2/pull/45) for reference source
+identities and exactness tests. Ratios below are ratios of separately
+reported medians, not medians of paired ratios.
+
+| Group | D | v4 setup (ms) | v5 setup (ms) | Setup ratio | Basis-phase ratio | Whole-process ratio |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Translations | 496809 | 57.167 | 22.002 | 2.598 | 1.540 | 1.001 |
+| Translations + reflections | 68061 | 82.745 | 28.955 | 2.858 | 2.591 | 1.307 |
+| Translations + full O_h | 12010 | 116.355 | 41.354 | 2.814 | 2.409 | 1.540 |
+
+The reported energies agree exactly between versions within each symmetry;
+all groups report 35 Lanczos steps and maximum residuals about 5.09e-7 J.
+The translation-only case has much larger D and its overall wall time
+changes little despite faster group preparation. The full-O_h case
+changes from 116.355 to 41.354 ms for setup and from 207.832 to
+134.970 ms for whole-process wall time. Enumeration medians do not improve
+in every sector; this is not a universal speedup of all stages.
+The basis-phase field is `phase_basis_end_s`; final timer-scope and
+raw-pair verification remain prerequisites to a definitive claim.
+See [scaling aggregates](openmp-scaling.md#recovered-presto-v5-scaling-aggregates-provisional).
+
+The full archive must establish exact executable/source identity, pair
+order, actual thread teams and runtime policy before promotion to fully
+qualified evidence.

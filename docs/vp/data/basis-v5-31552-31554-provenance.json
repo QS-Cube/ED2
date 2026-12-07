@@ -1,0 +1,26 @@
+{
+  "schema": "ed2-presto-basis-v5-recovered-summary-v1",
+  "status": "RECOVERED_AGGREGATES_ONLY",
+  "source": "Previously audited verified_summary.csv; extracted CSV table recovered from project file. Not a byte-identical original CSV or fresh raw archive audit.",
+  "original_archive_name": "ED2_PRESTO_BASISOPT_V5_results_20261206T094504Z_f8d0d0.tar.gz",
+  "jobs": [
+    "31552.jpmjpr1911",
+    "31553.jpmjpr1911",
+    "31554.jpmjpr1911"
+  ],
+  "groups": 48,
+  "reported_passed_executions": 192,
+  "timed_samples": 144,
+  "reference_revisions_from_pr45": {
+    "v4": "d5c8518d8d5347332e16c0d135902507dab6423f",
+    "v5_head": "340ec891296e605950e9da1b9aa37a66ddaac5c3",
+    "v5_merge": "85fcde37446c83ca5af3a3ba8e2a00366d0a2fd4"
+  },
+  "limitations": [
+    "Original archive and per-trial logs, executable hashes, actual worker placement, and paired durations are not recovered in this review.",
+    "Ratios of separately aggregated medians, not median paired speedups.",
+    "Reported residuals and energy ranges, not independent eigenvector checks.",
+    "Thread counts are recorded labels until raw receipts are recovered.",
+    "Historical v4/v5 measurements, not measurements of later frozen source. Counts cover these 48 groups only."
+  ]
+}
