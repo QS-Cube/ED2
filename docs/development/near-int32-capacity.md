@@ -12,9 +12,22 @@ add MPI, change the reduced-basis convention, or assume translation symmetry.
 The applicable physical model, symmetry tables, raw-rank range, library
 interfaces and memory allocation still impose their own limits.
 
-The [single-node capacity overview](../vp/single-node-capacity.md) separates
-these implementation limits from model-specific dimension estimates,
-phase memory plans and the evidence needed for a completed calculation.
+!!! note "Archived endpoint execution with a larger memory budget"
+
+    The [single-node capacity results](../vp/single-node-capacity.md#recorded-node384-capacity-campaign)
+    document a completed native conventional-Lanczos solve at `D=INT32_MAX`
+    for the diagonal model `H=-S_1^z`, plus separate allocated synthetic
+    CSR endpoint tests. Its production sources match this capacity update;
+    the `node384` launcher and endpoint helper are archive-specific extensions.
+    The runner used a 320-GiB declared budget and a 239-GiB payload cap.
+    This result does not change the standard 64-GiB profile or qualify
+    interacting models, nontrivial symmetry, checkpoints or observables
+    at that dimension.
+
+The subsequent [configurable lex resource limits](https://github.com/ueda1984/ED2/blob/e50f13767778321644d02a63782eb6d5d1ab4ed5/docs/development/lex-resource-limits.md)
+update extends symmetry preparation controls and resident symmetry-memory
+accounting. The archived endpoint evidence remains tied to its original
+source revision.
 
 ## What a 64-GiB allocation can establish
 

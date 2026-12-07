@@ -6,11 +6,16 @@ simultaneously live arrays, and the work needed to finish a calculation.
 The number of sites or an integer type alone does not specify a feasible
 problem.
 
-This page connects the implementation limits to array-payload estimates
-and a procedure for qualifying an actual calculation. It describes
+An archived PRESTO campaign on 7 December 2026 completed a native diagonal
+spin-model eigensolve at the signed-int32 reduced-index endpoint,
+$D=2,147,483,647$. This page records the model and evidence behind that
+result, then explains how to plan other calculations. The production source
+discussed here matches
 [development commit d5e4b5f](https://github.com/ueda1984/ED2/tree/d5e4b5f55725987424dba0a311e8138bbb8ee523).
-Availability in a tagged release must be checked separately. Analytical
-estimates and planned test sizes below are not new execution results.
+Availability in a tagged release must be checked separately. The subsequent
+[configurable lex resource limits](https://github.com/ueda1984/ED2/blob/e50f13767778321644d02a63782eb6d5d1ab4ed5/docs/development/lex-resource-limits.md)
+update (merged as PR #64) changes the symmetry preparation policy and
+memory accounting, not the source identity of the recorded campaign.
 
 ## Independent capacity limits
 
@@ -41,39 +46,117 @@ in place. Global `-i8` or `-fdefault-integer-8` flags are not a supported
 route to a larger LP64 problem. See
 [integer kinds and library boundaries](../development/integer-kinds.md).
 
-## Distinguish the kinds of capacity evidence
+## Recorded node384 capacity campaign
 
-A capacity result should name the completed stage and the exact workload.
-The same reported dimension can describe quite different amounts of work.
+The audited result archive is
+`capacity-node384-31692.jpmjpr1911.tar.gz`. Its
+[machine-readable evidence record](data/capacity-node384-20261207.json)
+contains exact values, input and environment settings, source and raw-file
+hashes, and the limits of the recorded provenance. The following are
+readbacks of that existing campaign, not new runs performed while writing
+this page.
 
-| Evidence | What it establishes | Additional work needed for a physical calculation |
-| --- | --- | --- |
-| Analytic count or phase plan | A dimension or byte bound under stated assumptions | Native construction, allocation and numerical execution |
-| Arithmetic and shifted-offset fixture | Checked boundaries and production access at selected large logical offsets with small allocations | Physically allocating the full arrays |
-| Small generic model and solver regression | Correct tested Hamiltonian actions, conventions and eigenpairs | The intended large model, resource use and convergence |
-| Allocated synthetic CSR action | Physical target/offset storage and production cached action on a known operator | Model basis/row generation and a complete eigensolve |
-| Completed native physical-model solve | The saved model and solver reached the reported dimension and residual | Separate qualification of other models, solvers, checkpoints and observables |
+### Native spin-model solve at the index endpoint
 
-Always record both reduced dimension $D$ and retained-record count $E$.
-The largest dimension and largest record count may belong to different
-cases; combining their maxima would describe an unexecuted workload.
-A simple spectrum or identity symmetry can make an endpoint fixture
-useful for allocation and interface checks while leaving nontrivial
-symmetry preparation and difficult convergence untested.
+The model has $N=31$ spin-half sites, no pair interactions, and a single
+longitudinal field:
 
-The [standard capacity suite](../development/near-int32-capacity.md) uses
-a synthetic complex Hermitian circulant with 37 records per row and two
-known Fourier vectors. Its principal arrays use $796D+8$ bytes: final
-CSR, representative ranks/norms and two complex vectors. It does not
-enumerate a spin basis or solve a large spin-model eigenproblem.
+$$
+H=-S_1^z,\qquad 1\le m\le N,\qquad
+D=\sum_{m=1}^{N}\binom Nm=2^N-1.
+$$
 
-Under the standard unconstrained 64-GiB profile, the payload allowance
-is 75% of the declared allocation minus 1 GiB, or 47 GiB. Rounding the
-fixture dimension down to a multiple of 64 gives the planned
-$D=63,399,296$ and $E=2,345,773,952$. This plan crosses the int32 record
-offset boundary while keeping $D$ well below the reduced-index limit.
-Only an archived completed run establishes the size actually executed;
-a smaller memory or time allowance can yield a different outcome.
+The all-up vacuum is excluded. This subspace is invariant because the
+Hamiltonian is diagonal. The identity symmetry group leaves every retained
+state in the basis. The spectrum contains only $-1/2$ and $+1/2$, with
+degeneracies $2^{30}-1$ and $2^{30}$ respectively.
+
+The ordinary `QS3ED2` executable read the model, constructed its basis and
+rows, converted the padded cache to CSR, released the padded arrays, and
+ran conventional Lanczos (`ALG=1`) with reconstruction and a final residual
+check. `ED2_REPRESENTATIVE=lex` and `ED2_BASIS_BUILD=two_pass` selected the
+certified **identity direct-fill path**. This is a test of the large native
+arrays and solver path; it does not exercise a large nontrivial symmetry
+enumeration.
+
+Coefficient certification produced width one and exactly $E=D$ diagonal
+records. The largest target index and last record position both equal `INT32_MAX`, while
+both the row-pointer extent $D+1$ and terminal pointer $E+1$ equal $2^{31}$.
+
+| Reported quantity | Endpoint result |
+| --- | ---: |
+| Reduced dimension $D$ | 2,147,483,647 |
+| Retained records $E$ | 2,147,483,647 |
+| Ground energy | $-0.4999999999999317$ |
+| Absolute error from $-1/2$ | $6.83\times10^{-14}$ |
+| Residual $\lVert H\psi-E_0\psi\rVert$ | $9.65\times10^{-14}$ |
+| Printed Lanczos steps | 3 |
+| Child-process wall time | 244.690 s |
+| Child-process peak RSS | 226,513,852 KiB = 216.020 GiB |
+
+Smaller native cases at $N=16,20,26$ also passed in the same campaign.
+The exact-arithmetic Krylov space for this two-value spectrum has dimension
+at most two; the observed three steps make this a deliberately easy
+spectral test. Its elapsed time does not predict an interacting model's
+convergence or complete calculation time. Wavefunction checkpoint
+read/write and observable evaluation were disabled. Thick restart and
+nontrivial symmetry reduction at this endpoint remain separate tests.
+
+### Physically allocated synthetic CSR tests
+
+The campaign also allocated complex Hermitian circulant operators and
+called the production cached $H x$ kernel on two known Fourier vectors.
+These fixtures allocate rank/norm arrays and two complex vectors, but do
+not construct a spin basis or run an eigensolver.
+
+| Synthetic fixture | $D$ | $E$ | Maximum Fourier-vector error | Peak RSS (GiB) |
+| --- | ---: | ---: | ---: | ---: |
+| Three records per row | 2,147,483,647 | 6,442,450,941 | $1.60\times10^{-15}$ | 232.019 |
+| Thirty-seven records per row | 322,392,320 | 11,928,515,840 | $5.37\times10^{-15}$ | 239.019 |
+
+Both cases physically access record offsets beyond int32. The first also
+exercises the reduced-index endpoint, with row-pointer extent $2^{31}$.
+The largest $D$ and the largest $E$ belong to **different cases**; combining
+them would describe an unexecuted workload. Neither row is evidence of an
+interacting spin-model eigensolve with that record count.
+
+### Resources, source identity and evidence limits
+
+The archived `node384` profile defines a request for 96 CPUs and `mem=320gb`
+on one exclusive host. The runner declared **320 GiB**, then limited modeled
+array payload to **239 GiB**: 75% of that declaration minus 1 GiB. The
+profile name refers to the intended node class, not a 384-GiB payload budget.
+The archive has no scheduler allocation receipt or finite recorded cgroup
+memory limit, so the profile request is not proof of the exact allocation
+granted.
+
+The recorded CPU is an Intel Xeon Platinum 9242, with two 48-core sockets
+and four NUMA nodes. GNU Fortran 8.5.0 built the program with `-O2 -fopenmp`.
+The native run requested 96 OpenMP threads, spread/core placement and
+single-thread BLAS settings; its log does not independently report the live
+team size. The synthetic driver reports an actual team of 96.
+
+All 28 recorded source snapshots were checked against their archived
+SHA-256 values. All ten production Fortran files match the cited development
+commit byte for byte. The package has a new endpoint helper and three
+modified test/launch files; its `node384` profile is **not an available
+profile in that commit's standard submission script**. Use the identified
+package when reproducing this campaign, rather than assuming that
+`capacity_submit.sh node384` works on the cited repository revision.
+
+The overall audit and runner report `PASS`. Small companion gates report
+72 generic Hamiltonian-action cases, six solver cases, 59 checkpoint
+executions, 20 boundary cases and the typed BLAS/LAPACK contract check.
+The checkpoint evidence concerns those small fixtures, not the endpoint
+wavefunction.
+
+The executable and exact linked BLAS/LAPACK binary identities were not
+retained; the recorded link flags are `-llapack -lblas`. Source equivalence
+is established, while full binary reproducibility remains incomplete.
+The reported peak is Linux `wait4`'s per-child `ru_maxrss`, not a sum over
+the process tree, a system-wide measurement, or filesystem page-cache
+usage. Timings are single observations from one capacity campaign.
+They do not establish repeat statistics or OpenMP speedup.
 
 ## From a dimension to a memory plan
 
@@ -100,15 +183,14 @@ alternative at this endpoint.
 At $D=2^{31}-1$, the basis alone is almost 32 GiB, one vector is almost
 32 GiB, and basis plus four vectors is almost **160 GiB**. The CSR row
 pointers alone add exactly 16 GiB. With one record per row the
-basis/four-vector/CSR subtotal is almost **216 GiB**. With an assumed 37
-records per row the same subtotal would be almost **1,656 GiB**. These
-are hypothetical density comparisons, not executed models. The record
-density is therefore essential when interpreting an endpoint result.
+basis/four-vector/CSR subtotal is almost **216 GiB**, consistent with the
+diagonal fixture's memory scale. With an assumed 37 records per row the
+same subtotal would be almost **1,656 GiB**. The record density is therefore
+essential when interpreting an endpoint result.
 
-The standard synthetic kernel fixture budgets two complex vectors.
-Using four vectors at the reduced-index endpoint would add almost 64 GiB
-to a two-vector plan. Use the selected solver's actual simultaneous
-vector count when comparing kernel capacity with eigensolver capacity.
+The three-record synthetic endpoint uses two vectors, explaining its
+approximately 232-GiB payload; using four vectors would add almost 64 GiB.
+Do not substitute the kernel fixture's vector count into a Lanczos plan.
 
 For cache construction, distinguish direct two-pass generation, spool
 generation with temporary disk storage, and padded-to-CSR conversion.
@@ -118,9 +200,12 @@ does not remove their overlap during construction. The
 payloads and the associated work/I/O tradeoffs.
 
 `ED2_MEMORY_LIMIT_BYTES` checks the arrays explicitly accounted for by
-each caller. It does not cap process RSS. In particular, later cache and
+each caller. It does not cap process RSS. In the recorded source revision, later cache and
 solver guards do not include every still-live counting or lex table.
-Include these tables and worker scratch in the planner's
+The subsequent configurable-lex update includes resident lex tables in
+cache, solver and checkpoint/restart budget checks. Neither revision
+makes the analytical phase planner infer all auxiliary memory from $D$
+and $E$: include these tables and worker scratch in its
 `--auxiliary-bytes`. The retained basis builder's growing candidate
 buffers are also not fully guarded; the two-pass builder provides a
 bounded allocation strategy when enumeration is needed.
@@ -129,8 +214,8 @@ bounded allocation strategy when enumeration is needed.
 
 For an interacting example, consider a periodic simple-cubic spin-half
 nearest-neighbor Heisenberg model with $J=1$, no transverse field and four
-spin flips. The following are **analytic counts and payload bounds**;
-they do not establish completed large eigensolves.
+spin flips. The following are **analytic counts and payload bounds**,
+not completed large eigensolves from the endpoint campaign.
 Both sectors have trivial character at Gamma; the full-$O_h$ sector
 also includes translations.
 
@@ -183,19 +268,28 @@ of accounted group-table/workspace storage. The word count is the product
 of the six input periods; redundant words can consume the limit even
 when the distinct group is smaller. A separate lex candidate counting
 table also has a 256-MiB cap. There is no production environment variable
-in this revision that raises these limits.
+in the recorded revision that raises these group preparation limits.
+In the subsequent merged development update, `ED2_LEX_MAX_WORDS`,
+`ED2_LEX_MAX_STABILIZER` and `ED2_LEX_MAX_TABLE_BYTES` make the respective
+ceilings configurable, retaining their previous defaults. The separate
+candidate counting-table cap remains a distinct constraint; the new
+controls do not by themselves qualify a larger basis or a completed solve.
 
 For a transitive action on $N$ sites, the stored forward and inverse
 full-site transversals alone require $8N(N+1)$ bytes. At cubic $L=18$,
 $N=5,832$, this is 272,144,448 bytes, already above 256 MiB before other
 tables. The full group combining translations with $O_h$ has $48N=279,936$ elements,
-above the ordered-word limit. These are specific implementation limits
+above the ordered-word limit. These are specific default resource limits
 on the lex path, not fundamental lattice-size limits or evidence that
-a native $L=18$ job was run.
+a native $L=18$ job was run. Raising the configurable limits in the newer
+revision is necessary for this full-$O_h$ example, but not sufficient:
+additional symmetry tables, setup work and actual allocation must also fit.
 
-An index-boundary fixture does not qualify these much larger
-site-permutation tables. Increasing node RAM alone does not change a
-fixed source-policy cap. See
+The diagonal endpoint case has only 31 sites and the identity group, so
+it does not qualify these much larger site-permutation tables. Increasing
+node RAM alone does not change a fixed source-policy cap. The newer [lex capacity campaign](https://github.com/ueda1984/ED2/blob/e50f13767778321644d02a63782eb6d5d1ab4ed5/docs/development/lex-capacity-presto.md)
+provides a separate basis-first qualification procedure; it is not part of
+the recorded endpoint campaign. See
 [basis construction](basis-construction.md) for the separate work counts
 and [certified lex preparation](../development/certified-lex-basis.md)
 for certificate requirements.
