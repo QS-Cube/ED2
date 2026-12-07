@@ -1,0 +1,440 @@
+{
+  "evidence_kind": "Independent readback of a supplied PRESTO result archive; no new native run performed during documentation review",
+  "input_package": {
+    "filename": "ED2_PRESTO_INT32_CAPACITY_384GB_20261207.tar.gz",
+    "sha256": "103b6533b5a4d96d8279096feb109b96e232951a2acdbd4e3412aa5a1f77e065"
+  },
+  "other_gates": {
+    "blas_contract": {
+      "status": "PASS"
+    },
+    "boundaries": {
+      "cases": 20,
+      "status": "PASS"
+    },
+    "checkpoints": {
+      "executions": 59,
+      "status": "PASS"
+    },
+    "physics": {
+      "full_solver_cases": 6,
+      "native_dense_hx_cases": 72,
+      "status": "PASS"
+    }
+  },
+  "result_archive": {
+    "bytes": 13853788,
+    "filename": "capacity-node384-31692.jpmjpr1911.tar.gz",
+    "sha256": "97a306f8612f0591f6268373f1854945cad4c5c2bc404c36ddb8bd2994aa783e"
+  },
+  "run": {
+    "blas_evidence": "Linked using -llapack -lblas; typed LP64 BLAS/LAPACK contract gate passed. Exact linked binary identity/version was not retained.",
+    "blas_version": null,
+    "compiler": "GNU Fortran 8.5.0 (Red Hat 8.5.0-18)",
+    "compiler_flags": [
+      "-O2",
+      "-fopenmp"
+    ],
+    "cpu_model": "Intel Xeon Platinum 9242 CPU @ 2.30GHz",
+    "declared_memory_bytes": 343597383680,
+    "ended_utc": "2026-12-07T02:53:36.341711+00:00",
+    "environment": {
+      "MKL_NUM_THREADS": "1",
+      "OMP_DYNAMIC": "FALSE",
+      "OMP_NUM_THREADS": "96",
+      "OMP_PLACES": "cores",
+      "OMP_PROC_BIND": "spread",
+      "OMP_STACKSIZE": "2M",
+      "OMP_THREAD_LIMIT": "96",
+      "OPENBLAS_NUM_THREADS": "1"
+    },
+    "link_libraries": [
+      "lapack",
+      "blas"
+    ],
+    "memory_accounting": {
+      "cgroup_recorded_finite_memory_limit_bytes": null,
+      "cgroup_recorded_headroom_bytes": null,
+      "effective_memory_limit_bytes": 343597383680,
+      "memory_available_bytes_at_runtime_capture": 400572518400,
+      "payload_formula": "320 GiB * 75% - 1 GiB = 239 GiB",
+      "qualification": "The cgroup query reported no finite memory limit. MemAvailable is free/reclaimable system memory at capture time, not a per-job allocation or installed RAM measurement.",
+      "runner_declared_memory_bytes": 343597383680,
+      "runner_declared_memory_gib": 320,
+      "usable_payload_bytes": 256624295936,
+      "usable_payload_gib": 239
+    },
+    "numa_nodes": 4,
+    "physical_cores_per_socket": 48,
+    "profile": "node384",
+    "requested_threads": 96,
+    "runner_returncode": 0,
+    "scheduler_profile": {
+      "actual_scheduler_allocation_bytes": null,
+      "evidence": "Archived source_snapshot/tests/large_capacity/capacity_pbs.py PROFILES and submit command template; recorded runner arguments agree with the 320 GiB profile budget.",
+      "placement": "exclhost",
+      "profile_default_request": "select=1:ncpus=96:mem=320gb",
+      "profile_name": "node384",
+      "qualification": "No scheduler allocation receipt or qstat output was retained. The profile name node384 describes the intended node class; the saved profile requests mem=320gb, not mem=384gb. Do not infer an observed 384 GiB allocation from the name.",
+      "queue": "standard",
+      "walltime": "12:00:00"
+    },
+    "sockets": 2,
+    "started_utc": "2026-12-07T02:48:52.030433+00:00",
+    "status": "PASS",
+    "usable_payload_bytes": 256624295936,
+    "wall_seconds": 284.3113223219989
+  },
+  "schema": "ed2-capacity-evidence-derived-v1",
+  "source": {
+    "all_recorded_snapshot_files_verified": 28,
+    "executable_hash_note": "Executables and their hashes were not retained in the supplied result archive. Source hashes were independently recomputed from archived snapshot bytes.",
+    "executable_sha256": null,
+    "harness_files_not_matching_commit": [
+      "tests/large_capacity/capacity_csr_driver.f90",
+      "tests/large_capacity/capacity_endpoint.py",
+      "tests/large_capacity/capacity_pbs.py",
+      "tests/large_capacity/capacity_run.py"
+    ],
+    "production_source_files_verified": 10,
+    "production_source_matches_commit": "d5e4b5f55725987424dba0a311e8138bbb8ee523",
+    "repository": "ueda1984/ED2",
+    "source_snapshot_sha256": {
+      "source/blas_lapack_interfaces.f90": "ff77ce20c7c4fa671cc59b08bc3d78fbe310f4de2ace72886563f9433643247c",
+      "source/ed2_kinds.f90": "43f782f2d999272f0d0b518e8f319d38615b2c976d5cf6f08e37658bb0cdb230",
+      "source/eigen_solver.f90": "91c8009c54aecc9eec26b8c567c36968a39f2dc87a7b249d4c7e3158fd26664d",
+      "source/get_expectation_values.f90": "eeff5ade0898d7da07ca6da139ce160d89345f6f5c6e442ca2bf357837249869",
+      "source/ham2vec.f90": "dbb17b65cd20c1a45022f318ae41323992c1121c6dc904a51305c46da6eda526",
+      "source/input_param.f90": "dda5e5d68c3efdf77c12a0524788f9c346ffbe03fa50b2f8ca522fb72925b204",
+      "source/lanczos.f90": "44f267182c8af06fec7ed5b50afc4debd31730762efa7978c9e578523a1c5ec7",
+      "source/lex_symmetry.f90": "b595ce7e93ea1e12cdcefc62334da8cc95e185d0dcacfd287acc03869b6eb45c",
+      "source/main.f90": "792694cc96fe156ce452f7f9e724c274d4f1728cfeeddd8ba1e3ecb823400e9b",
+      "source/state_lists.f90": "9f3a9d0a69445576aea79e0fdbe8b3d51fd9ad2b0ac30e4bd90ec9a550f91d68",
+      "tests/cpc_blas_lapack_contract_driver.f90": "198163bd54b7150553602d6f4adcd37335e6c9fc54f1363a8e2de18e872c5e9d",
+      "tests/cpc_cache_hotpath_regression.py": "03d32bf3754f96ce1dbf69aa8add31536e7e98d6ee94874808a7c03800f8d604",
+      "tests/cpc_coeff_cache_bound_regression.py": "f71a1c6974624a878d2be05aa5e2ae4394410e94e600a4c03c8c81e55151062b",
+      "tests/cpc_csr_main_regression.py": "f9be9bcc3c5687dc02ae4e7f6092a82df2e5febdb355bd6c72d5835adc8fe0fa",
+      "tests/cpc_csr_matvec_driver.f90": "147b5808e1802d2fd83f9248de69905dee0d34770e09daae3b80c316ba8ead98",
+      "tests/integer_kinds/cache_capacity_driver.f90": "778f233e765dd71b7fdb7250cca448a49608a1e0aa000d1dfb457ddba7e870d6",
+      "tests/integer_kinds/capacity_checkpoint.py": "d0f8890c5beba4a6ccadad30cc58869ef6ac30a0a1aa6791b91db81e52f002ba",
+      "tests/integer_kinds/capacity_checkpoint_driver.f90": "e09160d589f3629be0d1bffbd763bdb6cc01ef110d2ee3cb212b6153a7d50479",
+      "tests/integer_kinds/checkpoint_roundtrip.py": "09b14b2bd71e6bede4500838427badff37407bf6c4ff419341175b45748709dd",
+      "tests/large_capacity/capacity.pbs": "f959323e2c078c7efb320659e8d170245e67fbbc2787f7835789de67cbba84b3",
+      "tests/large_capacity/capacity_boundaries.f90": "e8c76f86df07ddf9d3804f36b12287714eccba8809ff980b86710ba72b76def5",
+      "tests/large_capacity/capacity_csr_driver.f90": "aa4a3b99ba153420e766a80604461549c77f6314618887af168f58f4f196ea76",
+      "tests/large_capacity/capacity_endpoint.py": "21bc0030ff704eab24cda69e32a38d6cc1ed55ed69cb083b513724ccd793a344",
+      "tests/large_capacity/capacity_pbs.py": "8b66b04780d3fc517873abaf046d0d5df92d288a0eef4aca58a2a43900142206",
+      "tests/large_capacity/capacity_physics.py": "f48a42a7732a2409a2cb78d616519531f91fe1afcef747bc638c04aa615818f4",
+      "tests/large_capacity/capacity_plan.py": "2cb5e27349da25db9ef8d7a5faf13426ed3166ad435b68091b3ea76fed944214",
+      "tests/large_capacity/capacity_run.py": "0308f572f9c1d8c37a37e0133690e4118239c60dade2cfd29db148048f3aec6d",
+      "tests/native_checkpoint.py": "469290d36db824d31ecd9414ab2c5c24161cacf06da516e08a137d0b699b4b31"
+    }
+  },
+  "spin_model": {
+    "NODmax": "N",
+    "NODmin": 1,
+    "basis_method": "lex-v1, two_pass",
+    "basis_space": "All spin occupations except the all-up vacuum; D=2^N-1",
+    "cache": "coefficient-certified width 1, full padded construction then CSR conversion and padded release",
+    "checkpoint_read_write": false,
+    "endpoint_replay": {
+      "environment": {
+        "ED2_BASIS_BUILD": "two_pass",
+        "ED2_CACHE_COEFF_BOUND": "1",
+        "ED2_CSR_COMPLEX_CACHE": "1",
+        "ED2_CSR_DIRECT_BUILD": "0",
+        "ED2_CSR_PARALLEL_PACK": "1",
+        "ED2_CSR_RELEASE_PADDED_CACHE": "1",
+        "ED2_MEMORY_LIMIT_BYTES": "256624295936",
+        "ED2_REPRESENTATIVE": "lex",
+        "MKL_NUM_THREADS": "1",
+        "OMP_DYNAMIC": "FALSE",
+        "OMP_NUM_THREADS": "96",
+        "OMP_PLACES": "cores",
+        "OMP_PROC_BIND": "spread",
+        "OMP_STACKSIZE": "2M",
+        "OMP_THREAD_LIMIT": "96",
+        "OPENBLAS_NUM_THREADS": "1"
+      },
+      "execution_scope": "A replay requires a suitable allocation and the cited production source revision. The recorded endpoint environment requested 96 OpenMP threads; native stdout does not independently report the active team size.",
+      "files": {
+        "bonds.dat": "",
+        "caps.dat": "1\n1\n1\n1\n1\n1\n1\n1\n1\n1\n1\n1\n1\n1\n1\n1\n1\n1\n1\n1\n1\n1\n1\n1\n1\n1\n1\n1\n1\n1\n1\n",
+        "fields.dat": "1 0 0 -1\n",
+        "input.dat": "&input_parameters\nNOS=31, NODmin=1, NODmax=31, ALG=1,\nL1=1,L2=1,L3=1,L4=1,L5=1,L6=1,\nM1=0,M2=0,M3=0,M4=0,M5=0,M6=0,\nNO_one=1,NO_two=0,wk_dim=-1,MNTE=-1,\nFILE_xyz_dm_gamma='bonds.dat',FILE_hvec='fields.dat',\nFILE_spin='spins.dat',FILE_NODmax='caps.dat',\nOUTDIR='./',FILE_wf='./',wr_wf=0,re_wf=0,cal_lm=0,cal_cf=0\n/\n&input_lancz\nlnc_ene_conv=1d-11,minitr=2,maxitr=12,itrint=1\n/\n",
+        "spins.dat": "0.5\n0.5\n0.5\n0.5\n0.5\n0.5\n0.5\n0.5\n0.5\n0.5\n0.5\n0.5\n0.5\n0.5\n0.5\n0.5\n0.5\n0.5\n0.5\n0.5\n0.5\n0.5\n0.5\n0.5\n0.5\n0.5\n0.5\n0.5\n0.5\n0.5\n0.5\n"
+      },
+      "output_check": "Require THS = THS(k) = 2147483647, CSR records = 2147483647, identity basis strategy, coefficient-bound width 1, padded-cache release, a finite ground energy within 1e-9 of -0.5, a finite residual <=1e-6, and successful process completion.",
+      "run_command": "QS3ED2 < input.dat",
+      "working_directory": "A new directory containing the listed input files; output paths are relative."
+    },
+    "exact_spectrum": [
+      -0.5,
+      0.5
+    ],
+    "expected_ground_energy": -0.5,
+    "hamiltonian": "H = -S_1^z",
+    "itrint": 1,
+    "limitation": "An analytic diagonal spin-model capacity fixture with a highly degenerate two-value spectrum. This is not evidence for a general interacting-model solve or nontrivial symmetry construction at the endpoint.",
+    "lnc_ene_conv": 1e-11,
+    "maxitr": 12,
+    "minitr": 2,
+    "n_sites_max": 31,
+    "observables": false,
+    "record_count": "E=D",
+    "solver": "ALG=1 conventional Lanczos",
+    "spin_per_site": 0.5,
+    "symmetry": "Identity group; L1=...=L6=1 and M1=...=M6=0"
+  },
+  "spin_solver_results": [
+    {
+      "dimension": 65535,
+      "expected_energy": -0.5,
+      "ground_energy": -0.4999999999999999,
+      "lanczos_iterations": 2,
+      "peak_rss_kib": 27728,
+      "planned_peak_bytes": 76546032,
+      "raw_dimension": 65535,
+      "records": 65535,
+      "residual": 1.138412078149941e-16,
+      "returncode": 0,
+      "sampled_peak_rss_kib": 8,
+      "spin_sites": 16,
+      "status": "PASS",
+      "wall_seconds": 0.053327891044318676
+    },
+    {
+      "dimension": 1048575,
+      "expected_energy": -0.5,
+      "ground_energy": -0.5000000000000001,
+      "lanczos_iterations": 2,
+      "peak_rss_kib": 128164,
+      "planned_peak_bytes": 180359068,
+      "raw_dimension": 1048575,
+      "records": 1048575,
+      "residual": 3.224420475790821e-16,
+      "returncode": 0,
+      "sampled_peak_rss_kib": 128164,
+      "spin_sites": 20,
+      "status": "PASS",
+      "wall_seconds": 0.15436313301324844
+    },
+    {
+      "dimension": 67108863,
+      "expected_energy": -0.5,
+      "ground_energy": -0.5000000000000009,
+      "lanczos_iterations": 2,
+      "peak_rss_kib": 7098724,
+      "planned_peak_bytes": 7314870172,
+      "raw_dimension": 67108863,
+      "records": 67108863,
+      "residual": 1.330652784394508e-15,
+      "returncode": 0,
+      "sampled_peak_rss_kib": 7098724,
+      "spin_sites": 26,
+      "status": "PASS",
+      "wall_seconds": 6.800627219956368
+    },
+    {
+      "dimension": 2147483647,
+      "expected_energy": -0.5,
+      "ground_energy": -0.4999999999999317,
+      "lanczos_iterations": 3,
+      "peak_rss_kib": 226513852,
+      "planned_peak_bytes": 231995346844,
+      "raw_dimension": 2147483647,
+      "records": 2147483647,
+      "residual": 9.653336265674855e-14,
+      "returncode": 0,
+      "sampled_peak_rss_kib": 226513852,
+      "spin_sites": 31,
+      "status": "PASS",
+      "wall_seconds": 244.6896890370408
+    }
+  ],
+  "synthetic_csr_results": [
+    {
+      "actual_threads": 96,
+      "crosses_int32_offset": false,
+      "dimension": 65537,
+      "last_target": 65537,
+      "modes": [
+        {
+          "hx_seconds": 7.734401151537895e-05,
+          "max_error": 1.25607396694702e-15,
+          "mode": 1
+        },
+        {
+          "hx_seconds": 3.800704143941402e-05,
+          "max_error": 9.930136612989092e-16,
+          "mode": 7
+        }
+      ],
+      "payload_bytes": 7602300,
+      "peak_rss_kib": 27484,
+      "records": 196611,
+      "returncode": 0,
+      "row_width": 3,
+      "rowptr_extent": 65538,
+      "sampled_peak_rss_kib": 8,
+      "status": "PASS",
+      "terminal_offset": 196612,
+      "wall_seconds": 0.053484097006730735
+    },
+    {
+      "actual_threads": 96,
+      "crosses_int32_offset": true,
+      "dimension": 2147483647,
+      "last_target": 2147483647,
+      "modes": [
+        {
+          "hx_seconds": 0.5625992639688775,
+          "max_error": 1.601186416994688e-15,
+          "mode": 1
+        },
+        {
+          "hx_seconds": 0.5657920310040936,
+          "max_error": 1.342635627393543e-15,
+          "mode": 7
+        }
+      ],
+      "payload_bytes": 249108103060,
+      "peak_rss_kib": 243289776,
+      "records": 6442450941,
+      "returncode": 0,
+      "row_width": 3,
+      "rowptr_extent": 2147483648,
+      "sampled_peak_rss_kib": 243289508,
+      "status": "PASS",
+      "terminal_offset": 6442450942,
+      "wall_seconds": 7.052378719905391
+    },
+    {
+      "actual_threads": 96,
+      "crosses_int32_offset": false,
+      "dimension": 1048576,
+      "last_target": 1048576,
+      "modes": [
+        {
+          "hx_seconds": 0.002163294004276395,
+          "max_error": 2.701289205785704e-15,
+          "mode": 1
+        },
+        {
+          "hx_seconds": 0.001778550911694765,
+          "max_error": 5.365950338995594e-15,
+          "mode": 7
+        }
+      ],
+      "payload_bytes": 834666504,
+      "peak_rss_kib": 835380,
+      "records": 38797312,
+      "returncode": 0,
+      "row_width": 37,
+      "rowptr_extent": 1048577,
+      "sampled_peak_rss_kib": 8,
+      "status": "PASS",
+      "terminal_offset": 38797313,
+      "wall_seconds": 0.05353865399956703
+    },
+    {
+      "actual_threads": 96,
+      "crosses_int32_offset": true,
+      "dimension": 322392320,
+      "last_target": 322392320,
+      "modes": [
+        {
+          "hx_seconds": 0.5578193559776992,
+          "max_error": 2.701289205785704e-15,
+          "mode": 1
+        },
+        {
+          "hx_seconds": 0.5662301330594346,
+          "max_error": 5.365950338995594e-15,
+          "mode": 7
+        }
+      ],
+      "payload_bytes": 256624286728,
+      "peak_rss_kib": 250629796,
+      "records": 11928515840,
+      "returncode": 0,
+      "row_width": 37,
+      "rowptr_extent": 322392321,
+      "sampled_peak_rss_kib": 250629464,
+      "status": "PASS",
+      "terminal_offset": 11928515841,
+      "wall_seconds": 4.796998828998767
+    }
+  ],
+  "validation": {
+    "all_10_native_sources_match_repository": true,
+    "independent_log_checks": [
+      "spin-N16",
+      "spin-N20",
+      "spin-N26",
+      "spin-N31",
+      "synthetic-D65537-W3",
+      "synthetic-D2147483647-W3",
+      "synthetic-D1048576-W37",
+      "synthetic-D322392320-W37"
+    ],
+    "max_native_energy_error": 6.827871601444713e-14,
+    "not_qualified": [
+      "General interacting Hamiltonian at D=INT32_MAX",
+      "Nontrivial symmetry reduction at D=INT32_MAX",
+      "Thick-restart solver at D=INT32_MAX",
+      "Giant checkpoint/restart at D=INT32_MAX",
+      "Observables at D=INT32_MAX",
+      "64-GiB endpoint feasibility"
+    ],
+    "packaging_limit": "The node384 profile and exact-endpoint harness are package-only extensions of the cited source revision. Main at that revision provides smoke/capacity profiles only.",
+    "peak_rss_definition": "Linux wait4 ru_maxrss for the individual child process, in KiB; not a simultaneous process-tree sum, system total, or a scratch-file page-cache measurement.",
+    "raw_artifact_sha256": {
+      "D1048576-W37.log": "f8c5a60c6e902ddddc628f28ddd6048dc762ed1e1b9f36d6571e65baaa0ed172",
+      "D2147483647-W3.log": "e19f27572917c8a572e02eb823ea3f75e7dc29d203a66f3ab7ad839511d1ceca",
+      "D322392320-W37.log": "8a062954d30a317832a03598d79df1a8db11c54b489b6d2767cf36a14de6fca6",
+      "D65537-W3.log": "95a11482d3d35b739e49839ec162863f1a4446c44a3311995588e96ddc59e054",
+      "audit.json": "3b1dc76adae3d83fca4647863230688460f7f6ddeed0e901fcdfa2991ed9f9f4",
+      "blas-contract.log": "db08862604c8c9ebc6287c02087e2f95a05ee24e2c98ebbf5ed579fc714838b3",
+      "build.json": "490461682b041ac6cd8e6b4c3a6335667ba8a43d8264cfae53d467ab188eb4eb",
+      "job-status.json": "0e988c12b2b68df9e355173115d391dcdf6bb3dcb4a6737d42a84971b3d73fb5",
+      "preflight.json": "77bad0c7f6fef744b0a3a9f082b5a7c05ec110e2eb574e1aca8949c67624a1f1",
+      "runtime.json": "130f849970cc39211caa43582141df3b70fcfd636d5450ba84591d24282c3b60",
+      "spin-N16-D65535/caps.dat": "3ff41cf22d4c4544514802ce2aecc08eea6c0989c3fa2e735c545f1054b26b88",
+      "spin-N16-D65535/eigenvalues.dat": "778881887ecdfba2187d609f09f40a02dd402bf46c6d60c953d1a53cac4a99c9",
+      "spin-N16-D65535/environment.json": "70ead1313a94048f8ad073f3fbd1014de90aaafbf3cffaee2a1d427cc1a85748",
+      "spin-N16-D65535/fields.dat": "be88584b9a168f96d764d7e82cd94394dc5a138e690af090c87c1b758128249e",
+      "spin-N16-D65535/input.dat": "4b75d3f6e87567f6c8449721b0177ee445749151109277cafebf9c530ce715bf",
+      "spin-N16-D65535/spins.dat": "ae80d102a7b49d62ef211bc804e2ab68124e78ba0443dfdd4011ba617906b92b",
+      "spin-N16-D65535/stdout.log": "9a821daeb4931b162e6015b8281d2265a5deaaaa0c6e2ed7d3cff8d9d2088ec7",
+      "spin-N16-D65535/stdout.rss_kib.txt": "62a53ff94cd2b6a9d4843ca6a049c760012155c79bb63bc7d6a881288c4db1ba",
+      "spin-N20-D1048575/caps.dat": "1a0c86b34b6e544fe94e2cf74f5ef07486f8c94147d280ea69ebb9861610cea4",
+      "spin-N20-D1048575/eigenvalues.dat": "c3a6c244930312c8653af170f02f93bee99228a9ef03487ecdf605836a428a1e",
+      "spin-N20-D1048575/environment.json": "70ead1313a94048f8ad073f3fbd1014de90aaafbf3cffaee2a1d427cc1a85748",
+      "spin-N20-D1048575/fields.dat": "be88584b9a168f96d764d7e82cd94394dc5a138e690af090c87c1b758128249e",
+      "spin-N20-D1048575/input.dat": "a6e03947581fcb2d6b7cc6cef81ee35fcbaf8c630467ce29572ea2153ada1561",
+      "spin-N20-D1048575/spins.dat": "1df34c43da7f07b3fd67d7b3d6349a05c2e700e478643b4be2b8d6ab78ff9622",
+      "spin-N20-D1048575/stdout.log": "1bf017d3e236f2c1c2cf1fbba9427f55e783e7dda5b7f257d55abfdd250a65d2",
+      "spin-N20-D1048575/stdout.rss_kib.txt": "e09e0cbefefa3cded62ed5ec1f1e5e3662e340cde36c6aa4e806bc330a39f9dd",
+      "spin-N26-D67108863/caps.dat": "a4b4151d5c7e77dbe87ad5c3f6626053a78cc47321f7326b022c651435086044",
+      "spin-N26-D67108863/eigenvalues.dat": "09bb816c626f4f32eb6289784a323765f6e355d6af1647a84040e8b6fa693e4b",
+      "spin-N26-D67108863/environment.json": "70ead1313a94048f8ad073f3fbd1014de90aaafbf3cffaee2a1d427cc1a85748",
+      "spin-N26-D67108863/fields.dat": "be88584b9a168f96d764d7e82cd94394dc5a138e690af090c87c1b758128249e",
+      "spin-N26-D67108863/input.dat": "b88f2be5cd05c3a6a2ec7b56b908866afdeed584c22354f1911c2f414eb9e480",
+      "spin-N26-D67108863/spins.dat": "a7160761df911a88c9a47e4638b3eb8fcd434ca0b9bdd36f7bdb381d20d0cbb6",
+      "spin-N26-D67108863/stdout.log": "9e01fbf441b84d0b95927ed46d4b87dda6c95078a9fe6b014f9edf4c760f2563",
+      "spin-N26-D67108863/stdout.rss_kib.txt": "50c818eb9385ab17ddbe8382dfe0bb24ad5d00dbc5e071747e0ef128ac80d5f0",
+      "spin-N31-D2147483647/caps.dat": "1777170e2381fc82a6a839b7e00eb272af4aa53cf0063e5b011b6fadb8713150",
+      "spin-N31-D2147483647/eigenvalues.dat": "41dfe60bc6b86c56bf642e126a1aff66c35a8d998fc7d86b737e6ee2d287d5b1",
+      "spin-N31-D2147483647/environment.json": "70ead1313a94048f8ad073f3fbd1014de90aaafbf3cffaee2a1d427cc1a85748",
+      "spin-N31-D2147483647/fields.dat": "be88584b9a168f96d764d7e82cd94394dc5a138e690af090c87c1b758128249e",
+      "spin-N31-D2147483647/input.dat": "29e655e19372c46201b447bb81c05d7c66042c7a339d1269087944948b62574a",
+      "spin-N31-D2147483647/spins.dat": "d56ebcd56dd2dc84c5b219d15564e4de9e92df78128463d2d7627b44b3b659f6",
+      "spin-N31-D2147483647/stdout.log": "361e3e1e8ca7aad08468c4605b53d86703a79178c6df5e67ff4e6cce2ce84266",
+      "spin-N31-D2147483647/stdout.rss_kib.txt": "faf0caa22880c97f245b405c5e5d8e68a41e4d2496b7511908386f691e742c33",
+      "wrapper-status.json": "be60d2a18e70e37d50a04e243c43be6ad24e0f4ae0925c42d898a1b297772d40"
+    },
+    "source_hashes_match_recorded": true,
+    "timing_limit": "One capacity campaign. Reported seconds are single-run observations, not a scaling series or repeated timing statistic."
+  }
+}

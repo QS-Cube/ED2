@@ -64,6 +64,12 @@ EXTRA_DIST = \
   docs/vp/mixed_spin_chain.svg \
   docs/vp/mixed_spin_plateau.md \
   docs/vp/symmetry_breaking_response.md \
+  docs/vp/benchmark-methodology.md \
+  docs/vp/basis-construction.md \
+  docs/vp/hamiltonian-caching.md \
+  docs/vp/openmp-scaling.md \
+  docs/vp/single-node-capacity.md \
+  docs/vp/data/capacity-node384-20261207.json \
   docs/vp/wk_dim_scaling.md \
   docs/vp/wk_dim_scaling.png \
   docs/vp/wk_dim_scaling.svg \

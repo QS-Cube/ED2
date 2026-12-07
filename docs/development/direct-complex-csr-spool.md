@@ -112,10 +112,14 @@ construction time on the same node with matched trials. Keep H*x timing
 separate: both methods produce the same final arrays and use the same
 matrix-vector kernel. No PRESTO spool speedup is established by this change.
 
-Identical arrays do not guarantee identical H*x timings. The spool readback
-currently runs on one thread, whereas the two-pass builder fills final
-spans in parallel. On a NUMA machine this can change first-touch placement
-of the final arrays. The padded-pack comparator also copies serially.
+Identical arrays do not guarantee identical H*x timings. In the original
+spool implementation, readback and padded packing were serial, whereas
+the two-pass builder filled final spans in parallel. This could change
+first-touch placement on a NUMA machine. The later capacity-enabled
+development source adds default-on parallel first touch of spool CSR
+arrays before serial readback, and parallel padded packing. These are
+independently controllable; actual placement depends on runtime and OS.
+See [single-node capacity](near-int32-capacity.md) for the controls.
 Measure H*x for all methods with the same affinity policy; do not remove
 those measurements when interpreting a faster construction time.
 

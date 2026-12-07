@@ -11,6 +11,21 @@ to run the supplied chain example. The [input reference](user-guide/input-format
 and [output reference](user-guide/outputs.md) describe the exact data formats
 and numerical checks needed for scientific calculations.
 
+## Explore ED2 by task
+
+| Goal | Documentation |
+|---|---|
+| Prepare and run a model | [Input format](user-guide/input-format.md), [lattice examples](examples/chain.md) |
+| Understand the numerical method | [Theory and algorithms](theory/algorithms.md) |
+| Study magnetic properties | [Mixed-spin magnetization plateau](vp/mixed_spin_plateau.md), [response near saturation](vp/symmetry_breaking_response.md) |
+| Choose cache settings and estimate memory | [Performance and memory](user-guide/performance-and-memory.md), [archived caching study](vp/wk_dim_scaling.md) |
+| Interpret or reproduce performance results | [Performance evaluation and reproducibility](vp/benchmark-methodology.md) |
+| Verify and cite a calculation | [Release qualification](reference/release-qualification.md), [citation and versioning](reference/citation-versioning.md) |
+
+The scientific application pages describe model and analysis workflows. Their
+historical figures and quantitative claims have the evidence limitations stated
+on each page; they are not current-version performance benchmarks.
+
 ## Physical model and scientific scope
 
 For bonds normalized to the site order $i<j$, the input convention is

@@ -53,10 +53,16 @@ nav:
       - Cubic lattice: examples/cubic.md
       - Cubic (sp_HB): examples/cubic_sp_HB.md
       - Lattice and model optimization tips: examples/optimization-tips.md      
+  - Scientific Applications:
+      - Magnetization plateau in a mixed-spin chain: vp/mixed_spin_plateau.md
+      - Symmetry-breaking response near saturation: vp/symmetry_breaking_response.md
   - Performance:
-      - wk_dim scaling: vp/wk_dim_scaling.md
-      - mixed_spin_plateau: vp/mixed_spin_plateau.md
-      - symmetry_breaking_response: vp/symmetry_breaking_response.md
+      - Evaluation and reproducibility: vp/benchmark-methodology.md
+      - Symmetry and basis construction: vp/basis-construction.md
+      - Hamiltonian construction and caching: vp/hamiltonian-caching.md
+      - OpenMP scaling: vp/openmp-scaling.md
+      - Single-node capacity: vp/single-node-capacity.md
+      - Hamiltonian caching and wk_dim scaling (archived): vp/wk_dim_scaling.md
   - Theory / Algorithms:
       - Overview: theory/algorithms.md
   - Reference:
@@ -64,18 +70,21 @@ nav:
       - Release qualification: reference/release-qualification.md
       - Validated compiler backends: reference/backend-validation.md
   - Development notes:
-      - Certified lexicographic basis: development/certified-lex-basis.md
-      - Faster exact lex setup: development/exact-lex-setup-v5.md
-      - Configurable lex resource limits: development/lex-resource-limits.md
-      - PRESTO lex capacity campaign: development/lex-capacity-presto.md
-      - Complex CSR implementation: development/generic-complex-csr-main.md
-      - Typed BLAS/LAPACK interfaces: development/typed-blas-lapack-main.md
-      - Integer kinds and large basis labels: development/integer-kinds.md
-      - Single-node near-int32 capacity: development/near-int32-capacity.md
-      - Cubic capacity preflight: development/presto-capacity.md
-      - Coefficient-certified cache capacity: development/coefficient-certified-cache-cap-main.md
-      - Optional padded-cache release: development/csr-release-padded-main.md
-      - Direct two-pass CSR construction: development/direct-complex-csr-two-pass.md
-      - Single-generation CSR with scratch storage: development/direct-complex-csr-spool.md
-      - Cached Hamiltonian work and exact arithmetic: development/cached-hamiltonian-hotpaths.md
-      - Full-cache H-action scratch allocation: development/lazy-matvec-scratch-main.md
+      - Symmetry and basis construction:
+          - Certified lexicographic basis: development/certified-lex-basis.md
+          - Faster exact lex setup: development/exact-lex-setup-v5.md
+          - Configurable lex resource limits: development/lex-resource-limits.md
+          - PRESTO lex capacity campaign: development/lex-capacity-presto.md
+      - Hamiltonian construction and action:
+          - Complex CSR implementation: development/generic-complex-csr-main.md
+          - Coefficient-certified cache capacity: development/coefficient-certified-cache-cap-main.md
+          - Optional padded-cache release: development/csr-release-padded-main.md
+          - Direct two-pass CSR construction: development/direct-complex-csr-two-pass.md
+          - Single-generation CSR with scratch storage: development/direct-complex-csr-spool.md
+          - Cached Hamiltonian work and exact arithmetic: development/cached-hamiltonian-hotpaths.md
+          - Full-cache H-action scratch allocation: development/lazy-matvec-scratch-main.md
+      - Numerical interfaces and capacity:
+          - Typed BLAS/LAPACK interfaces: development/typed-blas-lapack-main.md
+          - Integer kinds and large basis labels: development/integer-kinds.md
+          - Single-node near-int32 capacity: development/near-int32-capacity.md
+          - Cubic capacity preflight: development/presto-capacity.md
