@@ -31,7 +31,6 @@ jobs:
       MKL_NUM_THREADS: "1"
       ED2_REPRESENTATIVE: colex
       GFORTRAN_UNBUFFERED_ALL: "y"
-      ED2_EX9_AUDIT_DIR: ${{ runner.temp }}/ex9-evidence/native-audit
     steps:
       - uses: actions/checkout@v4
       - name: Record the immutable checkout before building
@@ -58,6 +57,8 @@ jobs:
             --source-root "$PWD" --exe "$PWD/source/QS3ED2" \
             --out "$RUNNER_TEMP/ex9-evidence/build.json"
       - name: Recompute the complete example with an explicit 30-minute deadline
+        env:
+          ED2_EX9_AUDIT_DIR: ${{ runner.temp }}/ex9-evidence/native-audit
         run: |
           python3 -B - <<'PY'
           import datetime
