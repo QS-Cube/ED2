@@ -137,8 +137,16 @@ The rank/norm verification buffer is at most 1 MiB, independent of `D`.
 The input spin/permutation metadata has its own model-dependent storage.
 No full saved-rank/norm duplicate is allocated on the V3 path. The production
 reader validates chunk order, current basis identity, finite values, exact
-record lengths and the completion marker. Length checks reread a bounded
-record after `BACKSPACE`; GNU and Intel runtime qualification is required.
+record lengths and the completion marker. A separate stream pass checks
+native four- or eight-byte record markers, continuation chains, exact payload
+lengths and the file endpoint before ordinary sequential input resumes.
+The scan uses scalar markers and a 32-byte tag; it skips payload using checked
+int64 file positions and takes work proportional to the number of native
+subrecords. It never depends on a file position after an intentional I/O
+error. Native byte order and the compiler's sequential format still apply;
+this is not a portable archival encoding. GNU and Intel runtime tests cover
+the standard native layout; GNU also exercises eight-byte markers and
+continuation subrecords.
 The V1/V2 compatibility paths retain their whole-record temporary behavior.
 Use V3 for a large restart where those extra arrays would exceed RAM.
 

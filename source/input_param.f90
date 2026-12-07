@@ -1,5 +1,5 @@
 module input_param
-  use iso_fortran_env, only: int64
+  use iso_fortran_env, only: int64, file_storage_size
   use ed2_kinds, only: basis_int, offset_int, index_int, checked_offset_add, checked_offset_product, &
     require_memory_budget, require_allocation
   implicit none
@@ -57,6 +57,7 @@ module input_param
   character(len=32), parameter, private :: basis_tag_v3='ED2_WAVEFUNCTION_BASIS_V3'
   character(len=32), parameter, private :: wavefunction_end_v3='ED2_WAVEFUNCTION_END_V3'
   integer(index_int), parameter :: checkpoint_chunk_entries=65536_index_int
+  private :: validate_v3_record_framing
   !
 contains
   function resident_input_payload_bytes(include_vectors) result(bytes)
@@ -422,34 +423,213 @@ contains
     close(unit_number)
   end subroutine verify_basis_provenance
 
-  subroutine checkpoint_record_probe(ios,context)
-    integer,intent(in)::ios
-    character(*),intent(in)::context
-    ! Sequential unformatted reads discard surplus payload. Reading one byte
-    ! beyond the expected record after BACKSPACE must therefore fail, with a
-    ! positive end-of-record error. EOF here is a different (invalid) record.
-    if(ios==0)then
-      write(*,'(2a)')trim(context),': unexpected trailing bytes in checkpoint record'
-      error stop 1
-    end if
-    if(ios<0)error stop 'Unexpected EOF while checking checkpoint record length'
-  end subroutine checkpoint_record_probe
+  subroutine validate_v3_record_framing(unit_number,dim,chunk,with_coefficients)
+    integer, intent(inout) :: unit_number
+    integer, intent(in) :: dim
+    integer(index_int), intent(in) :: chunk
+    logical, intent(in) :: with_coefficients
+    character(len=4096) :: filename
+    character(len=32) :: header_tag
+    integer :: stream_unit,ios,marker_bytes,record_number,frame_status
+    integer(offset_int) :: file_bytes,position,following,payload_bytes,first,last,ncopy,expected
+    ! A sequential unformatted overread makes both the file position and the
+    ! input list undefined. Validate native framing separately, without any
+    ! deliberate I/O error, then use ordinary successful sequential reads.
+    ! The GNU/Intel native format uses signed 4- or 8-byte record markers;
+    ! negative leading/trailing markers encode following/preceding subrecords.
+    ! Only marker bytes and the 32-byte tag are read here, even for large files.
+    if(file_storage_size/=8)error stop 'V3 native framing requires eight-bit file storage units'
+    inquire(unit=unit_number,name=filename,iostat=ios)
+    if(ios/=0)error stop 'Cannot identify V3 checkpoint file'
+    close(unit_number,iostat=ios)
+    if(ios/=0)error stop 'Cannot close V3 checkpoint before framing validation'
+    open(newunit=stream_unit,file=trim(filename),status='old',action='read', &
+      access='stream',form='unformatted',iostat=ios)
+    if(ios/=0)error stop 'Cannot open V3 checkpoint for framing validation'
+    inquire(unit=stream_unit,size=file_bytes,iostat=ios)
+    if(ios/=0)error stop 'Cannot determine V3 checkpoint size'
+    if(file_bytes<1_offset_int)error stop 'Cannot determine V3 checkpoint size'
 
-  subroutine verify_basis_records(unit_number,dim,read_version,read_chunk,other_payload_bytes)
-    integer, intent(in) :: unit_number,dim
+    marker_bytes=4
+    call scan_record(1_offset_int,following,payload_bytes,frame_status,header_tag)
+    if(frame_status/=0.or.header_tag/=basis_tag_v3)then
+      marker_bytes=8
+      call scan_record(1_offset_int,following,payload_bytes,frame_status,header_tag)
+      if(frame_status/=0.or.header_tag/=basis_tag_v3)error stop 'Invalid V3 checkpoint record framing'
+    end if
+    position=1_offset_int
+    call require_record(52_offset_int,'V3 header','Invalid wavefunction basis metadata header')
+    call require_record(16_offset_int,'V3 dimensions','Invalid wavefunction basis metadata dimensions')
+    call require_record(48_offset_int,'V3 sector','Invalid wavefunction basis metadata sector')
+    expected=checked_offset_product(int(NOS,offset_int),12_offset_int,'V3 spin record bytes')
+    call require_record(expected,'V3 spins','Invalid wavefunction basis metadata spins')
+    expected=checked_offset_product( &
+      checked_offset_add(int(NOS,offset_int),1_offset_int,'V3 generator zero index'), &
+      24_offset_int,'V3 generator record bytes')
+    call require_record(expected,'V3 generators','Invalid wavefunction basis metadata generators')
+    call require_record(4_offset_int,'V3 chunk descriptor','Invalid wavefunction chunk descriptor')
+    do first=1_offset_int,int(dim,offset_int),int(chunk,offset_int)
+      last=min(int(dim,offset_int),first+int(chunk,offset_int)-1_offset_int)
+      ncopy=last-first+1_offset_int
+      expected=checked_offset_add(16_offset_int, &
+        checked_offset_product(ncopy,16_offset_int,'V3 representative payload'),'V3 representative record')
+      call require_record(expected,'V3 representative chunk','Invalid wavefunction representative chunk')
+    end do
+    if(with_coefficients)then
+      do first=1_offset_int,int(dim,offset_int),int(chunk,offset_int)
+        last=min(int(dim,offset_int),first+int(chunk,offset_int)-1_offset_int)
+        ncopy=last-first+1_offset_int
+        expected=checked_offset_add(16_offset_int, &
+          checked_offset_product(ncopy,16_offset_int,'V3 coefficient payload'),'V3 coefficient record')
+        call require_record(expected,'V3 coefficient chunk','Cannot read a complete wavefunction coefficient chunk')
+      end do
+      call require_record(32_offset_int,'V3 completion marker','Missing wavefunction completion marker')
+    end if
+    if(position/=checked_offset_add(file_bytes,1_offset_int,'V3 checkpoint terminal position')) &
+      error stop 'Wavefunction V3 has unexpected trailing records'
+    close(stream_unit,iostat=ios)
+    if(ios/=0)error stop 'Cannot close V3 checkpoint framing stream'
+    ! NEWUNIT handles may be negative and cannot be reopened with UNIT= after
+    ! CLOSE. Return a fresh handle, then skip the six already verified records.
+    open(newunit=unit_number,file=trim(filename),status='old',action='read',form='unformatted',iostat=ios)
+    if(ios/=0)error stop 'Cannot reopen V3 checkpoint for sequential input'
+    do record_number=1,6
+      read(unit_number,iostat=ios)
+      if(ios/=0)error stop 'Cannot restore V3 checkpoint metadata position'
+    end do
+  contains
+    subroutine read_marker(at,marker,status)
+      integer(offset_int), intent(in) :: at
+      integer(offset_int), intent(out) :: marker
+      integer, intent(out) :: status
+      integer(index_int) :: marker4
+      integer(offset_int) :: marker8
+      integer :: read_status
+      status=1
+      marker=0_offset_int
+      if(at<1_offset_int.or.file_bytes<int(marker_bytes,offset_int))return
+      if(at>file_bytes-int(marker_bytes,offset_int)+1_offset_int)return
+      if(marker_bytes==4)then
+        read(stream_unit,pos=at,iostat=read_status)marker4
+        if(read_status/=0)return
+        if(marker4 < -huge(marker4))then
+          status=2
+          return
+        end if
+        marker=int(marker4,offset_int)
+      else
+        read(stream_unit,pos=at,iostat=read_status)marker8
+        if(read_status/=0)return
+        if(marker8 < -huge(marker8))then
+          status=2
+          return
+        end if
+        marker=marker8
+      end if
+      status=0
+    end subroutine read_marker
+
+    subroutine scan_record(start,next,bytes,status,tag)
+      integer(offset_int), intent(in) :: start
+      integer(offset_int), intent(out) :: next,bytes
+      integer, intent(out) :: status
+      character(len=32), optional, intent(out) :: tag
+      integer(offset_int) :: cursor,leading,trailing,count,payload_start,trailer_start
+      integer :: copied,take,read_status
+      logical :: previous
+      bytes=0_offset_int
+      next=start
+      status=1
+      if(present(tag))tag=''
+      copied=0
+      previous=.false.
+      cursor=start
+      do
+        call read_marker(cursor,leading,status)
+        if(status/=0)return
+        count=abs(leading)
+        payload_start=checked_offset_add(cursor,int(marker_bytes,offset_int),'V3 payload position')
+        ! Check against the actual file before adding an untrusted marker.
+        if(payload_start>file_bytes)then
+          status=1
+          return
+        end if
+        if(file_bytes-payload_start+1_offset_int<int(marker_bytes,offset_int))then
+          status=1
+          return
+        end if
+        if(count>file_bytes-payload_start+1_offset_int-int(marker_bytes,offset_int))then
+          status=1
+          return
+        end if
+        trailer_start=checked_offset_add(payload_start,count,'V3 trailer position')
+        call read_marker(trailer_start,trailing,status)
+        if(status/=0)return
+        if(abs(trailing)/=count.or.((trailing<0_offset_int).neqv.previous))then
+          status=2
+          return
+        end if
+        if(present(tag))then
+          take=int(min(count,int(len(tag)-copied,offset_int)))
+          if(take>0)then
+            read(stream_unit,pos=payload_start,iostat=read_status)tag(copied+1:copied+take)
+            if(read_status/=0)then
+              status=1
+              return
+            end if
+            copied=copied+take
+          end if
+        end if
+        bytes=checked_offset_add(bytes,count,'V3 logical record bytes')
+        cursor=checked_offset_add(trailer_start,int(marker_bytes,offset_int),'V3 next record position')
+        if(leading>=0_offset_int)exit
+        previous=.true.
+      end do
+      next=cursor
+      status=0
+    end subroutine scan_record
+
+    subroutine require_record(expected_bytes,context,short_record)
+      integer(offset_int), intent(in) :: expected_bytes
+      character(*), intent(in) :: context,short_record
+      integer(offset_int) :: next,actual_bytes
+      integer :: status
+      call scan_record(position,next,actual_bytes,status)
+      if(status==2)then
+        write(*,'(2a)')trim(context),': invalid checkpoint record framing'
+        error stop 1
+      end if
+      if(status/=0.or.actual_bytes<expected_bytes)then
+        write(*,'(a)')trim(short_record)
+        error stop 1
+      end if
+      if(actual_bytes>expected_bytes)then
+        write(*,'(2a)')trim(context),': unexpected trailing bytes in checkpoint record'
+        error stop 1
+      end if
+      position=next
+    end subroutine require_record
+  end subroutine validate_v3_record_framing
+
+  subroutine verify_basis_records(unit_number,dim,read_version,read_chunk,other_payload_bytes,with_coefficients)
+    integer, intent(inout) :: unit_number
+    integer, intent(in) :: dim
     integer(index_int), optional, intent(out) :: read_version,read_chunk
     integer(offset_int), optional, intent(in) :: other_payload_bytes
+    logical, optional, intent(in) :: with_coefficients
     character(len=32) :: tag
     character(len=16) :: convention
     integer :: ios,istat
     integer(index_int) :: dims(4),sector(12),format_version,chunk
     integer(offset_int) :: first,last,saved_first,saved_last,ncopy,verify_bytes,extra_bytes
-    character(len=1) :: extra_byte
+    logical :: include_coefficients
     integer(index_int), allocatable :: saved_caps(:),saved_maps(:,:),saved_ranks_v1(:)
     integer(basis_int), allocatable :: saved_ranks(:)
     real(8), allocatable :: saved_spin(:),saved_norms(:)
     extra_bytes=0_offset_int
     if(present(other_payload_bytes))extra_bytes=other_payload_bytes
+    include_coefficients=.false.
+    if(present(with_coefficients))include_coefficients=with_coefficients
     read(unit_number,iostat=ios)tag,convention,format_version
     if(ios/=0)error stop 'Invalid wavefunction basis metadata header'
     select case(tag)
@@ -462,32 +642,14 @@ contains
     case default
       error stop 'Unknown wavefunction basis metadata version'
     end select
-    if(format_version==3_index_int)then
-      backspace(unit_number,iostat=ios)
-      if(ios/=0)error stop 'Cannot seek to checkpoint header record'
-      read(unit_number,iostat=ios)tag,convention,format_version,extra_byte
-      call checkpoint_record_probe(ios,'V3 header')
-    end if
     if(convention/=representative_convention)error stop 'Wavefunction representative convention does not match'
     read(unit_number,iostat=ios)dims
     if(ios/=0)error stop 'Invalid wavefunction basis metadata dimensions'
     if(any(dims/=[NOS,NODmin,NODmax,dim]))error stop 'Wavefunction basis dimensions do not match'
-    if(format_version==3_index_int)then
-      backspace(unit_number,iostat=ios)
-      if(ios/=0)error stop 'Cannot seek to checkpoint dimension record'
-      read(unit_number,iostat=ios)dims,extra_byte
-      call checkpoint_record_probe(ios,'V3 dimensions')
-    end if
     read(unit_number,iostat=ios)sector
     if(ios/=0)error stop 'Invalid wavefunction basis metadata sector'
     if(any(sector/=[L1,L2,L3,L4,L5,L6,M1,M2,M3,M4,M5,M6])) &
       error stop 'Wavefunction symmetry sector does not match'
-    if(format_version==3_index_int)then
-      backspace(unit_number,iostat=ios)
-      if(ios/=0)error stop 'Cannot seek to checkpoint sector record'
-      read(unit_number,iostat=ios)sector,extra_byte
-      call checkpoint_record_probe(ios,'V3 sector')
-    end if
     verify_bytes=checked_offset_add(checked_offset_product(int(NOS,offset_int),36_offset_int, &
       'Checkpoint spin and symmetry metadata'),24_offset_int,'Checkpoint symmetry zero indices')
     call require_memory_budget(checked_offset_add( &
@@ -499,34 +661,19 @@ contains
     if(ios/=0)error stop 'Invalid wavefunction basis metadata spins'
     if(any(saved_caps/=local_NODmax).or.any(saved_spin/=local_spin)) &
       error stop 'Wavefunction local spin basis does not match'
-    if(format_version==3_index_int)then
-      backspace(unit_number,iostat=ios)
-      if(ios/=0)error stop 'Cannot seek to checkpoint spin record'
-      read(unit_number,iostat=ios)saved_caps,saved_spin,extra_byte
-      call checkpoint_record_probe(ios,'V3 spins')
-    end if
     read(unit_number,iostat=ios)saved_maps
     if(ios/=0)error stop 'Invalid wavefunction basis metadata generators'
     if(any(saved_maps(:,1)/=shift_1).or.any(saved_maps(:,2)/=shift_2).or. &
       any(saved_maps(:,3)/=shift_3).or.any(saved_maps(:,4)/=shift_4).or. &
       any(saved_maps(:,5)/=shift_5).or.any(saved_maps(:,6)/=shift_6)) &
       error stop 'Wavefunction symmetry generators do not match'
-    if(format_version==3_index_int)then
-      backspace(unit_number,iostat=ios)
-      if(ios/=0)error stop 'Cannot seek to checkpoint generator record'
-      read(unit_number,iostat=ios)saved_maps,extra_byte
-      call checkpoint_record_probe(ios,'V3 generators')
-    end if
     deallocate(saved_caps,saved_spin,saved_maps)
     chunk=dim
     if(format_version==3_index_int)then
       read(unit_number,iostat=ios)chunk
       if(ios/=0)error stop 'Invalid wavefunction chunk descriptor'
       if(chunk<1.or.chunk>checkpoint_chunk_entries)error stop 'Invalid wavefunction chunk size'
-      backspace(unit_number,iostat=ios)
-      if(ios/=0)error stop 'Cannot seek to checkpoint chunk descriptor'
-      read(unit_number,iostat=ios)chunk,extra_byte
-      call checkpoint_record_probe(ios,'V3 chunk descriptor')
+      call validate_v3_record_framing(unit_number,dim,chunk,include_coefficients)
     end if
     ncopy=min(int(chunk,offset_int),int(dim,offset_int))
     verify_bytes=checked_offset_product(ncopy,16_offset_int,'Checkpoint verification buffer')
@@ -556,10 +703,6 @@ contains
           read(unit_number,iostat=ios)saved_first,saved_last,saved_ranks(1:ncopy),saved_norms(1:ncopy)
           if(ios/=0)error stop 'Invalid wavefunction representative chunk'
           if(saved_first/=first.or.saved_last/=last)error stop 'Wavefunction representative chunk order does not match'
-          backspace(unit_number,iostat=ios)
-          if(ios/=0)error stop 'Cannot seek to checkpoint representative chunk'
-          read(unit_number,iostat=ios)saved_first,saved_last,saved_ranks(1:ncopy),saved_norms(1:ncopy),extra_byte
-          call checkpoint_record_probe(ios,'V3 representative chunk')
         else
           read(unit_number,iostat=ios)saved_ranks,saved_norms
           if(ios/=0)error stop 'Invalid wavefunction basis metadata representatives'
@@ -587,7 +730,8 @@ contains
   end subroutine verify_basis_records
 
   subroutine verify_wavefunction_provenance(unit_number,dim,legacy,version,chunk,other_payload_bytes)
-    integer, intent(in) :: unit_number,dim
+    integer, intent(inout) :: unit_number
+    integer, intent(in) :: dim
     logical, intent(out) :: legacy
     integer(index_int), optional, intent(out) :: version,chunk
     integer(offset_int), optional, intent(in) :: other_payload_bytes
@@ -598,9 +742,10 @@ contains
     actual_chunk=dim
     tag=''
     read(unit_number,iostat=ios)tag
+    if(ios/=0)tag=''
     rewind(unit_number)
     if(ios==0.and.(tag==basis_tag_v1.or.tag==basis_tag_v2.or.tag==basis_tag_v3))then
-      call verify_basis_records(unit_number,dim,actual_version,actual_chunk,other_payload_bytes)
+      call verify_basis_records(unit_number,dim,actual_version,actual_chunk,other_payload_bytes,with_coefficients=.true.)
       legacy=.false.
     else
       if(ios==0.and.index(tag,'ED2_WAVEFUNCTION_BASIS_')==1) &
@@ -668,7 +813,7 @@ contains
     character(200)::file_name
     character(500)::file_name1
     integer(offset_int)::i_vec,i,first,last,saved_first,saved_last,vector_bytes,extra_bytes
-    integer::ios,istat
+    integer::ios,istat,unit_number
     integer(index_int)::version,chunk
     character(len=32)::end_tag
     real(8)::dummy
@@ -691,40 +836,36 @@ contains
     do i_vec=i_vec_min, i_vec_max
       write(file_name,'(A,A,I0,A)')trim(adjustl(FILE_wf)),'wf',i_vec,'.bin'
       write(*,*) " read wave functions (",i_vec,"-th state) "
-      open(10, file=trim(adjustl(file_name)), status='old', action='read', form='unformatted')
-      call verify_wavefunction_provenance(10,dim,legacy,version,chunk,extra_bytes)
+      open(newunit=unit_number, file=trim(adjustl(file_name)), status='old', action='read', form='unformatted')
+      call verify_wavefunction_provenance(unit_number,dim,legacy,version,chunk,extra_bytes)
       if(version==3_index_int)then
         do first=1_offset_int,int(dim,offset_int),int(chunk,offset_int)
           last=min(int(dim,offset_int),first+int(chunk,offset_int)-1_offset_int)
-          read(10,iostat=ios)saved_first,saved_last,psi(first:last,i_vec)
+          read(unit_number,iostat=ios)saved_first,saved_last,psi(first:last,i_vec)
           if(ios/=0)error stop 'Cannot read a complete wavefunction coefficient chunk'
           if(saved_first/=first.or.saved_last/=last)error stop 'Wavefunction coefficient chunk order does not match'
-          backspace(10,iostat=ios)
-          if(ios/=0)error stop 'Cannot seek to wavefunction coefficient chunk'
-          read(10,iostat=ios)saved_first,saved_last,psi(first:last,i_vec),extra_byte
-          call checkpoint_record_probe(ios,'V3 coefficient chunk')
         end do
-        read(10,iostat=ios)end_tag
+        read(unit_number,iostat=ios)end_tag
         if(ios/=0)error stop 'Missing wavefunction completion marker'
         if(end_tag/=wavefunction_end_v3)error stop 'Invalid wavefunction completion marker'
-        backspace(10,iostat=ios)
-        if(ios/=0)error stop 'Cannot seek to wavefunction completion marker'
-        read(10,iostat=ios)end_tag,extra_byte
-        call checkpoint_record_probe(ios,'V3 completion marker')
-        read(10,iostat=ios)extra_byte
-        if(ios>=0)error stop 'Wavefunction V3 has unexpected trailing records'
       else
-        read(10,iostat=ios)psi(1:dim,i_vec)
+        read(unit_number,iostat=ios)psi(1:dim,i_vec)
         if(ios/=0)error stop 'Cannot read a complete wavefunction coefficient record'
       end if
       if(legacy)then
         ! A damaged new header must not be mistaken for a short legacy vector.
         ! Require the first legacy record to have exactly dim complex values.
-        backspace(10)
-        read(10,iostat=ios)psi(1:dim,i_vec),extra_byte
+        backspace(unit_number)
+        read(unit_number,iostat=ios)psi(1:dim,i_vec),extra_byte
         if(ios==0)error stop 'Untagged wavefunction record contains unexpected trailing bytes'
+        ! The failed probe leaves its input list undefined. REWIND does not
+        ! depend on the resulting file position; a successful read restores psi.
+        rewind(unit_number,iostat=ios)
+        if(ios/=0)error stop 'Cannot rewind legacy wavefunction after length check'
+        read(unit_number,iostat=ios)psi(1:dim,i_vec)
+        if(ios/=0)error stop 'Cannot reread a complete legacy wavefunction coefficient record'
       end if
-      close(10)
+      close(unit_number)
       do i=1_offset_int,int(dim,offset_int)
         if(.not.real8_is_finite(real(psi(i,i_vec),8)).or. &
           .not.real8_is_finite(aimag(psi(i,i_vec)))) &

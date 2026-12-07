@@ -33,6 +33,8 @@ program capacity_checkpoint_driver
     end do
     ene=-1.25d0;wr_wf=1
     call write_wf(d,1,1,1,ene)
+  else if(trim(action)=='read-basis')then
+    call verify_basis_provenance(d)
   else if(trim(action)=='read')then
     re_wf=1
     call read_wf(d,1,1,1)

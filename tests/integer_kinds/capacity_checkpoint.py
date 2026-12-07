@@ -35,12 +35,12 @@ def main():
     if r.returncode:
         raise AssertionError(r.stdout)
     cases = []
-    def run(directory, action, dim, convention, env=None, diagnostic=None):
+    def run(directory, action, dim, convention, env=None, diagnostic=None, executable=None):
         e = os.environ.copy()
         e.pop('ED2_MEMORY_LIMIT_BYTES', None)
         e['ED2_CHECKPOINT_FORMAT'] = 'auto'
         e.update(env or {})
-        r = subprocess.run([str(exe), action, str(dim), convention], cwd=str(directory), env=e,
+        r = subprocess.run([str(executable or exe), action, str(dim), convention], cwd=str(directory), env=e,
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
         (directory / (action + '.log')).write_text(r.stdout)
         if diagnostic is None:
@@ -71,6 +71,7 @@ def main():
             if checkpoint_payload(pack_records(records, 'q'), dim) != oracle:
                 raise AssertionError('Eight-byte native record markers failed')
             run(d, 'read', dim, convention)
+            run(d, 'read-basis', dim, convention)
             snapshots[convention, dim] = (d, records)
     origin, original = snapshots['colex-v1', 65537]
     mutations = []
@@ -104,12 +105,94 @@ def main():
             shutil.copy2(str(f), str(d / f.name))
         (d / 'wf1.bin').write_bytes(pack_records(records))
         run(d, 'read', 65537, 'colex-v1', diagnostic=diagnostic)
+    encoded = pack_records(original)
+    basis_start = sum(8 + len(record) for record in original[:6])
+    basis_tail = basis_start + 4 + len(original[6])
+    framing_mutations = [
+        ('minimum-record-marker', basis_start, struct.pack('=i', -(1 << 31))),
+        ('mismatched-record-trailer', basis_tail, struct.pack('=i', len(original[6]) + 1)),
+    ]
+    for name, position, replacement in framing_mutations:
+        d = root / name
+        d.mkdir(exist_ok=True)
+        for f in origin.glob('*.dat'):
+            shutil.copy2(str(f), str(d / f.name))
+        (d / 'wf1.bin').write_bytes(encoded[:position] + replacement + encoded[position + 4:])
+        run(d, 'read', 65537, 'colex-v1', diagnostic='invalid checkpoint record framing')
+    d = root / 'raw-trailing-byte'
+    d.mkdir(exist_ok=True)
+    for f in origin.glob('*.dat'):
+        shutil.copy2(str(f), str(d / f.name))
+    (d / 'wf1.bin').write_bytes(encoded + b'x')
+    run(d, 'read', 65537, 'colex-v1', diagnostic='unexpected trailing records')
     d = root / 'budget-refusal'
     d.mkdir(exist_ok=True)
     run(d, 'read', 65537, 'colex-v1', {'ED2_MEMORY_LIMIT_BYTES': '1000000'},
         diagnostic='exceeds ED2_MEMORY_LIMIT_BYTES')
+
+    # GNU's native sequential format also permits eight-byte markers and
+    # signed continuation subrecords. Exercise production I/O under these
+    # modes, not just the independent Python payload reader.
+    compiler_version = subprocess.run(shlex.split(args.fc) + ['--version'],
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
+    gnu_framing = 'GNU Fortran' in compiler_version.stdout
+    if gnu_framing:
+        def segmented_records(records, maximum=4093):
+            packed = []
+            for record in records:
+                parts = [record[i:i + maximum] for i in range(0, len(record), maximum)]
+                for index, part in enumerate(parts):
+                    head = -len(part) if index + 1 < len(parts) else len(part)
+                    tail = -len(part) if index else len(part)
+                    packed.extend((struct.pack('=i', head), part, struct.pack('=i', tail)))
+            return b''.join(packed)
+
+        # Split inside int64 ranks and complex values, with several chunks.
+        d = root / 'gnu-continuation-records'
+        d.mkdir(exist_ok=True)
+        for f in origin.glob('*.dat'):
+            shutil.copy2(str(f), str(d / f.name))
+        (d / 'wf1.bin').write_bytes(segmented_records(original))
+        run(d, 'read', 65537, 'colex-v1')
+
+        # Even the fixed header and metadata can span native subrecords.
+        # Keep this tiny to avoid manufacturing a huge marker-only fixture.
+        small_origin, small_records = snapshots['colex-v1', 2]
+        d = root / 'gnu-split-header-and-scalars'
+        d.mkdir(exist_ok=True)
+        for f in small_origin.glob('*.dat'):
+            shutil.copy2(str(f), str(d / f.name))
+        (d / 'wf1.bin').write_bytes(segmented_records(small_records, maximum=3))
+        run(d, 'read', 2, 'colex-v1')
+
+        marker_exe = root / 'checkpoint-marker8'
+        marker_command = shlex.split(args.fc) + shlex.split(args.flags) + [
+            '-frecord-marker=8', '-o', str(marker_exe),
+            str(source / 'ed2_kinds.f90'), str(source / 'input_param.f90'),
+            str(Path(__file__).with_name('capacity_checkpoint_driver.f90').resolve())]
+        compiled = subprocess.run(marker_command, cwd=str(root), stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT, universal_newlines=True)
+        (root / 'build-marker8.log').write_text(compiled.stdout)
+        if compiled.returncode:
+            raise AssertionError(compiled.stdout)
+        for dim in (2, 65537):
+            d = root / 'gnu-marker8-{}'.format(dim)
+            d.mkdir(exist_ok=True)
+            run(d, 'write', dim, 'colex-v1', {'ED2_CHECKPOINT_FORMAT': 'v3'},
+                executable=marker_exe)
+            data = (d / 'wf1.bin').read_bytes()
+            layout = checkpoint_layout(data, dim)
+            if layout['format'] != 'basis-v3' or layout['marker_size'] != 8:
+                raise AssertionError('Native eight-byte V3 framing mismatch')
+            oracle = b''.join(struct.pack('=dd', (i % 257) / 256.0, -((i % 131) / 128.0))
+                              for i in range(1, dim + 1))
+            if checkpoint_payload(data, dim) != oracle:
+                raise AssertionError('Native eight-byte coefficient oracle mismatch')
+            run(d, 'read', dim, 'colex-v1', executable=marker_exe)
+            run(d, 'read-basis', dim, 'colex-v1', executable=marker_exe)
     report = dict(status='PASS', executions=len(cases), cases=cases,
                   largest_fixture_dimension=131075, maximum_v3_representative_buffer_bytes=1048576,
+                  gnu_native_framing_tested=gnu_framing,
                   scope='Native bounded-record IO fixtures; not physical giant-dimension ED')
     (root / 'audit.json').write_text(json.dumps(report, indent=2) + '\n')
     print('ED2_CAPACITY_CHECKPOINT_PASS executions={}'.format(len(cases)))
