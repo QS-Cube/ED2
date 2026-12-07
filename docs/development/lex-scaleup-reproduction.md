@@ -63,6 +63,17 @@ driver. The existing PBS capacity entry point is not redirected to scaleup.
 
 ## Small native reproduction
 
+Use the pinned historical checkout below (the last merge containing the
+unchanged production files and frozen reproducer). Even an output-format-only
+change to a compiled module invalidates the original source hash contract.
+Current-source native basis and solver checks are separate; neither the
+reference hashes nor the frozen runner are relaxed.
+
+```bash
+git worktree add --detach ../ed2-frozen-scaleup c1ba7585b8479be6b0698cc1f55f3f8d7d473d11
+cd ../ed2-frozen-scaleup
+```
+
 Use a fresh output directory; the command refuses an existing one.
 
 ```bash
@@ -104,8 +115,9 @@ small models it independently constructs the full reduced matrix and compares
 the minimum eigenvalue. It also checks the returned native eigenvector with
 a fresh matrix action.
 
-The GNU13/14 and ifx CI jobs run this native smoke, retain its complete evidence
-archive, and continue to run the existing capacity tests. Build-selection unit
+The GNU13/14 and ifx CI jobs run this native smoke from the pinned historical
+checkout, retain its complete evidence archive, and run the current-source
+capacity and physics tests separately. Build-selection unit
 tests check the legacy default, explicit scaleup driver choice, and metadata
 mapping. A native zero exit code without the required phase evidence is tested
 to remain a failure. These small checks qualify the harness and compiler
