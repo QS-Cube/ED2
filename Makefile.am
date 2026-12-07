@@ -64,6 +64,7 @@ EXTRA_DIST = \
   docs/vp/symmetry_breaking_response.md \
   docs/vp/benchmark-methodology.md \
   docs/vp/basis-construction.md \
+  docs/vp/hamiltonian-caching.md \
   docs/vp/wk_dim_scaling.md \
   docs/vp/wk_dim_scaling.png \
   docs/vp/wk_dim_scaling.svg \

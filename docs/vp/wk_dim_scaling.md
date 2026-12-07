@@ -8,7 +8,8 @@ construction; a positive value caches up to that many rows. See
 for the current implementation and optional CSR controls.
 
 For a new timing study, follow the [performance evaluation and reproducibility](benchmark-methodology.md)
-protocol. The figure below is retained as an archived result.
+protocol and the [current cache comparison design](hamiltonian-caching.md#regenerate-the-historical-wk_dim-study).
+The figure below is retained as an archived result.
 
 ## Model used in the archived figure
 

@@ -16,7 +16,7 @@ For numerical correctness and physical equivalence, consult
 | Study | Quantity to vary | Principal reported quantities |
 | --- | --- | --- |
 | [Basis construction](basis-construction.md) | Representative convention, exact search and builder | Raw and reduced dimensions, candidate count, group preparation, basis enumeration, peak memory |
-| Hamiltonian construction | Padded/CSR, row-capacity bound, direct construction | Row capacity, retained records, physical row generations, cache-build time, peak memory, scratch payload |
+| [Hamiltonian construction](hamiltonian-caching.md) | Padded/CSR, row-capacity bound, direct construction | Row capacity, retained records, physical row generations, cache-build time, peak memory, scratch payload |
 | Hamiltonian action | Cache coverage/layout and thread count | Fixed-count action time, time per action, records visited, numerical agreement |
 | OpenMP scaling | Actual thread count on one node | Absolute times, speedup, parallel efficiency, resource placement |
 | End-to-end eigensolve | Solver or implementation revision | Solver time, actual Hamiltonian actions, final residuals, total time, peak memory |
