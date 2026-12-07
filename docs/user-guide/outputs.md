@@ -31,6 +31,21 @@ A restart with `re_wf=1` reads saved energies and vectors. It does not append a
 new `eigenvalues.dat` table in the iterative paths. `eigvec` is not an input
 flag; wavefunction output is controlled by `wr_wf`.
 
+## Text-number format
+
+The current writers for `eigenvalues.dat`, `energy.dat`, `local_mag.dat`
+and both two-body correlation tables use `ES24.15E3` for real-valued fields.
+The exponent marker `E` and its three digits are always present for finite
+values, including very small or large magnitudes. Read these files as
+whitespace-delimited columns rather than by fixed character offsets: the
+observable and eigenvalue fields are one character wider than in older builds.
+The 15 fractional digits, column order and binary checkpoint layout are
+unchanged. The formatted `energy.dat` remains readable by the Fortran restart
+reader. Older outputs and some legacy diagnostic logs may omit the `E` for a
+three-digit exponent (for example, `1.043689820353216-308`); interpret such
+historical tokens using Fortran notation rather than replacing them with zero.
+This output-format change does not alter any eigensolver or observable formula.
+
 ## Energy eigenvalues
 
 `eigenvalues.dat` has two columns:

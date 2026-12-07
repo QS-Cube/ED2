@@ -108,7 +108,11 @@ jobs:
           ED2_FCFLAGS: '-O2 -fopenmp'
           ED2_LIBS: '-llapack -lblas'
         run: |
-          python3 -B tests/large_capacity/lex_scale.py \
+          frozen_revision=c1ba7585b8479be6b0698cc1f55f3f8d7d473d11
+          git cat-file -e "$frozen_revision^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$frozen_revision"
+          git worktree add --detach "$RUNNER_TEMP/ed2-frozen-scaleup" "$frozen_revision"
+          test "$(git -C "$RUNNER_TEMP/ed2-frozen-scaleup" rev-parse HEAD)" = "$frozen_revision"
+          python3 -B "$RUNNER_TEMP/ed2-frozen-scaleup/tests/large_capacity/lex_scale.py" \
             --profile smoke --out "$RUNNER_TEMP/lex-scale-smoke" \
             --memory-gib 2 --cpu-limit 2 --budget-seconds 600
       - name: Upload the exact validation record

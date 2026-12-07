@@ -849,7 +849,7 @@ contains
     write(file_name1,'(A300,A10)')trim(adjustl(FILE_wf)),'energy.dat'
     open(10, file=trim(adjustl(file_name1)), form='formatted')
     do i=1, NOE
-      write(10,'(2ES24.15)') dble(i), ene(i) 
+      write(10,'(2ES24.15E3)') dble(i), ene(i) 
     end do
     close(10)
 
@@ -956,7 +956,7 @@ contains
     integer :: i
     open(111,file=trim(adjustl(OUTDIR))//'eigenvalues.dat',position='append')
     do i=1, NOE
-      write(111,'(i10, es23.15)') i, ene(i)
+      write(111,'(i10, es24.15e3)') i, ene(i)
     end do
     close(111)
   end subroutine write_index_ene

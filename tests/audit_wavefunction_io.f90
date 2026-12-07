@@ -1,7 +1,7 @@
 ! Round-trip every coefficient of 3 or 12 four-component wavefunctions.
 ! Compile with -fcheck=all to also exercise reading spaces smaller than 10.
 program audit_wavefunction_io
-  use input_param, only: psi,ene,FILE_wf,wr_wf,re_wf,write_wf,read_wf
+  use input_param, only: psi,ene,FILE_wf,OUTDIR,wr_wf,re_wf,write_wf,read_wf,write_index_ene
   use input_param, only: NOS,NODmin,NODmax,local_NODmax,local_spin,list_s,list_r, &
     shift_1,shift_2,shift_3,shift_4,shift_5,shift_6
   implicit none
@@ -33,9 +33,15 @@ program audit_wavefunction_io
     end do
     energies(j)=dble(j)/16.0d0
   end do
+  ! Normal binary64 values with three-digit exponents, both signs and zero.
+  energies(1)=1.0d-200
+  energies(2)=-1.0d200
+  energies(3)=0.0d0
   psi=expected
   ene=energies
   FILE_wf='./'
+  OUTDIR='./'
+  call write_index_ene(ene,nvec)
   wr_wf=1
   re_wf=1
   call write_wf(dim,1,nvec,nvec,ene)
