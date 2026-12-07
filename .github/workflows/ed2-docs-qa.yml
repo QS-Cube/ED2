@@ -109,7 +109,7 @@ jobs:
         run: python -B tests/test_evidence_pipeline.py
       - name: Validate current-source cache benchmark tables and reviewed graphics
         run: python3 scripts/evidence/check_wkdim_31789.py
-      - name: Validate recovered V4/V5 aggregate evidence without promoting it to a raw audit
+      - name: Validate audited V4/V5 retained trials and paired statistics
         run: python3 scripts/evidence/check_basis_v5_summary.py
       - name: Rebuild all figures from recorded inputs
         run: |

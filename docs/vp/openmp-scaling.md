@@ -260,17 +260,19 @@ Do not present a planned PRESTO job, a small arithmetic
 boundary check or synthetic allocated CSR test as a completed
 large spin-model scaling experiment.
 
-
-## Recovered PRESTO v5 scaling aggregates (provisional)
+## Audited PRESTO v5 scaling
 
 Job 31554 reports three timed samples in each of 30 conditions on the
-1728-site (L=12) three-flip cubic fixture, using the earlier v5 version.
-The [recovered table](data/basis-v5-31552-31554-recovered-summary.csv)
-and [provenance](data/basis-v5-31552-31554-provenance.json) are aggregate
-evidence, not a new raw archive audit. Each speedup is the ratio of
-the one-thread median and the corresponding same-sector median.
+1728-site (L=12), three-flip cubic fixture at R momentum, using the earlier
+v5 version. The [run records](data/basis-v5-31554-runs.csv),
+[summary](data/basis-v5-31552-31554-summary.csv) and
+[archive review receipt](data/basis-v5-31552-31554-provenance.json)
+are retained after re-audit. All 120 production records (including 30
+warmups) passed. Actual teams equal requested counts; separate placement
+probes passed. Each speedup is the ratio of the one-thread median and
+the corresponding same-sector median, not a paired speedup.
 
-| Threads (recorded) | Translation wall (s) | Speedup | Reflection wall (s) | Speedup | Full O_h wall (s) | Speedup |
+| Threads (actual) | Translation wall (s) | Speedup | Reflection wall (s) | Speedup | Full O_h wall (s) | Speedup |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 | 24.2643 | 1.00 | 3.7700 | 1.00 | 1.3184 | 1.00 |
 | 2 | 12.5649 | 1.93 | 2.0321 | 1.86 | 0.7223 | 1.83 |
@@ -285,9 +287,11 @@ the one-thread median and the corresponding same-sector median.
 
 The best observed median times among sampled points are at 96 threads
 (translation; 30.92-fold), 64 (reflections; 18.45-fold) and 64 (full
-O_h; 10.25-fold). At 96 recorded threads, corresponding efficiencies
-are 32.2%, 18.5%, and 9.95%. Actual teams and placement remain to be
-independently checked from raw records.
+O_h; 10.25-fold). At 96 threads, corresponding efficiencies
+are 32.2%, 18.5%, and 9.95%. Actual team sizes were checked in every
+trial; the placement probes verified distinct core places and CPUs.
+The campaign uses close binding, one BLAS worker and a thread-dependent
+actual enumeration chunk. See the [matched-version protocol](basis-construction.md#audited-presto-v4v5-comparison).
 
 The smaller reduced spaces finish sooner despite lower within-sector
 efficiency. Cross-sector time ratios are symmetry-reduction comparisons,

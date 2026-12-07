@@ -70,7 +70,11 @@ EXTRA_DIST = \
   docs/vp/mixed_spin_plateau.md \
   docs/vp/symmetry_breaking_response.md \
   docs/vp/benchmark-methodology.md \
-  docs/vp/data/basis-v5-31552-31554-recovered-summary.csv \
+  docs/vp/data/basis-v5-31552-31554-summary.csv \
+  docs/vp/data/basis-v5-31552-runs.csv \
+  docs/vp/data/basis-v5-31553-runs.csv \
+  docs/vp/data/basis-v5-31554-runs.csv \
+  docs/vp/data/basis-v5-31553-paired.csv \
   docs/vp/data/basis-v5-31552-31554-provenance.json \
   scripts/evidence/check_basis_v5_summary.py \
   docs/vp/basis-construction.md \

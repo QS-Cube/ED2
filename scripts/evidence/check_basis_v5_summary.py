@@ -1,64 +1,115 @@
 #!/usr/bin/env python3
-"""Check recovered aggregate structure; not a raw archive audit."""
+"""Recheck reviewed PRESTO V4/V5 retained tables, not native archive replay."""
 import csv
+import hashlib
 import json
 import math
+from collections import Counter, defaultdict
 from pathlib import Path
+from statistics import median
 
 DATA = Path(__file__).resolve().parents[2] / "docs" / "vp" / "data"
 SYMS = ("translation", "reflections", "full_oh")
 THREADS = (1, 2, 4, 8, 16, 24, 32, 48, 64, 96)
 DIMS = {4: dict(zip(SYMS, (651, 172, 44))), 12: dict(zip(SYMS, (496809, 68061, 12010)))}
+METRICS = ("wall_s", "phase_input_end_s", "phase_basis_end_s",
+           "phase_cache_end_s", "phase_solve_end_s", "phase_finish_s",
+           "internal_total_s", "peak_rss_mib", "lex_setup_s", "lex_enumeration_s")
 
 def require(ok, msg):
     if not ok:
         raise ValueError(msg)
 
+def load(name):
+    with (DATA / name).open(newline="") as f:
+        return list(csv.DictReader(f))
+
+def number(r, k):
+    x = float(r[k])
+    require(math.isfinite(x), "nonfinite " + k)
+    return x
+
 def main():
     meta = json.loads((DATA / "basis-v5-31552-31554-provenance.json").read_text())
-    require(meta["status"] == "RECOVERED_AGGREGATES_ONLY", "scope")
-    with (DATA / "basis-v5-31552-31554-recovered-summary.csv").open(newline="") as f:
-        rows = list(csv.DictReader(f))
-    expected = {(j, s, v, p)
-                for j, vs, ps in (
-                    ("smoke_31552.jpmjpr1911", ("v4", "v5"), (1, 4)),
-                    ("compare96_31553.jpmjpr1911", ("v4", "v5"), (96,)),
-                    ("scaling_31554.jpmjpr1911", ("v5",), THREADS))
-                for s in SYMS for v in vs for p in ps}
-    indexed = {}
-    for row in rows:
-        j, s, v, p = row["job"], row["symmetry"], row["basis_variant"], int(row["threads"])
-        key = (j, s, v, p)
-        require(key in expected and key not in indexed, "group coverage")
-        indexed[key] = row
-        length = 4 if j.startswith("smoke") else 12
-        require(int(row["L"]) == length and int(row["N"]) == length**3
-                and int(row["basis_dimension"]) == DIMS[length][s], "dimensions")
-        require(int(row["n"]) == 3 and int(row["passed"]) == int(row["planned"]) == 4
-                and row["eligible_for_timing"] == "True"
-                and all(int(row[k]) == 0 for k in ("failed", "missing", "timeouts", "skipped")), "eligibility")
-        require(int(row["iterations_min"]) == int(row["iterations_max"]) == (15 if length == 4 else 35), "steps")
-        require(0 <= float(row["residual_max"]) < 1e-6
-                and math.isfinite(float(row["energy_min"]))
-                and float(row["energy_min"]) == float(row["energy_max"]), "reported physics")
-        for field in row:
-            if field.endswith("_median"):
-                prefix = field[:-7]
-                vals = [float(row[prefix + "_" + suffix]) for suffix in ("min", "median", "max")]
-                require(all(math.isfinite(x) and x >= 0 for x in vals) and vals == sorted(vals), "range: " + field)
-    require(set(indexed) == expected and len(rows) == meta["groups"] == 48, "conditions")
-    require(sum(int(r["passed"]) for r in rows) == meta["reported_passed_executions"] == 192
-            and sum(int(r["n"]) for r in rows) == meta["timed_samples"] == 144, "counts")
+    require(meta["status"] == "PASS" and meta["schema"] == "ed2-presto-basis-v5-archive-reviewed-v2", "evidence scope")
+    names = {"basis-v5-31552-runs.csv", "basis-v5-31553-runs.csv", "basis-v5-31554-runs.csv",
+             "basis-v5-31553-paired.csv", "basis-v5-31552-31554-summary.csv"}
+    require(set(meta["file_sha256"]) == names, "file inventory")
+    for name, digest in meta["file_sha256"].items():
+        require(hashlib.sha256((DATA / name).read_bytes()).hexdigest() == digest, "file digest " + name)
+    jobs = {"31552": ("smoke", 4, ("v4", "v5"), (1, 4), 72, 36),
+            "31553": ("compare96", 12, ("v4", "v5"), (96,), 48, 18),
+            "31554": ("scaling", 12, ("v5",), THREADS, 144, 90)}
+    grouped = defaultdict(list)
+    all_rows = []
+    expected = set()
+    for job, (mode, length, variants, threads, total, timed) in jobs.items():
+        rows = load("basis-v5-" + job + "-runs.csv")
+        require(len(rows) == total and len({r["id"] for r in rows}) == total, "record coverage")
+        require(Counter(r["phase"] for r in rows) == {"gate": 24, "production": total - 24}, "phase counts")
+        require(sum(r["phase"] == "production" and r["warmup"] == "False" for r in rows) == timed, "timed coverage")
+        jobname = mode + "_" + job + ".jpmjpr1911"
+        expected.update((jobname, s, v, p) for s in SYMS for v in variants for p in threads)
+        for r in rows:
+            require(r["status"] == "PASS" and int(r["returncode"]) == 0
+                    and r["actual_team"] == r["threads"] and r["hostname"] == "node03"
+                    and r["pbs_jobid"] == job + ".jpmjpr1911", "runtime identity")
+            require(r["exe_sha256"] == meta["source"][r["basis_variant"]]["recorded_executable_sha256"], "binary receipt")
+            N, n, L = int(r["N"]), int(r["n"]), int(r["L"])
+            require(N == L**3 and int(r["raw_dim"]) == math.comb(N, n)
+                    and int(r["lex_candidates"]) == math.comb(N-1, n-1), "dimension")
+            require(int(r["dim"]) == int(r["expected_dim"]) == int(r["start_dimension"]), "projected dimension")
+            require(0 <= number(r, "residual") <= 1e-5 and abs(number(r, "E")-number(r, "rayleigh")) <= 1e-8, "recorded physics")
+            require(all(number(r, k) > 0 for k in METRICS), "positive timing/RSS")
+            require(math.isclose(sum(number(r, k) for k in METRICS[1:6]), number(r, "internal_total_s"), rel_tol=1e-12, abs_tol=1e-12), "phase interval accounting")
+            require(number(r, "peak_rss_mib") == int(r["peak_rss_kib"])/1024, "RSS units")
+            if r["phase"] == "production":
+                require(L == length and n == 3 and int(r["momentum_index"]) == L//2
+                        and r["momentum_label"] == "R (pi,pi,pi)" and r["start_protocol"] == "fixed_marshall_raw_v1"
+                        and r["basis_variant"] in variants and int(r["threads"]) in threads
+                        and int(r["dim"]) == DIMS[L][r["symmetry"]]
+                        and int(r["iterations"]) == (15 if L == 4 else 35)
+                        and r["warmup"] == ("True" if int(r["rep"]) == 0 else "False"), "production fixture")
+                grouped[jobname, r["symmetry"], r["basis_variant"], int(r["threads"])].append(r)
+        all_rows.extend(rows)
+    require(set(grouped) == expected and len(grouped) == 48 and len(all_rows) == 264, "condition coverage")
+    require(max(number(r, "residual") for r in all_rows) == meta["max_residual_J"]
+            and max(abs(number(r, "E")-number(r, "rayleigh")) for r in all_rows) == meta["max_ritz_rayleigh_delta_J"], "receipt aggregates")
+    summary = load("basis-v5-31552-31554-summary.csv")
+    indexed = {(r["job"], r["symmetry"], r["basis_variant"], int(r["threads"])): r for r in summary}
+    require(len(summary) == len(indexed) == 48 and set(indexed) == expected, "summary coverage")
+    timed_groups = {}
+    for key, rs in grouped.items():
+        require(len(rs) == 4 and {int(r["rep"]) for r in rs} == {0, 1, 2, 3}, "repeat coverage")
+        q = indexed[key]
+        require(q["eligible_for_timing"] == "True" and int(q["passed"]) == int(q["planned"]) == 4
+                and int(q["repetitions"]) == 3 and all(int(q[k]) == 0 for k in ("failed", "missing", "skipped", "timeouts")), "eligibility")
+        t = sorted((r for r in rs if int(r["rep"]) > 0), key=lambda r: int(r["rep"]))
+        timed_groups[key] = t
+        for k in METRICS:
+            a = [number(r, k) for r in t]
+            for label, f in (("min", min), ("median", median), ("max", max)):
+                require(number(q, k + "_" + label) == f(a), "summary mismatch " + str(key) + " " + k)
+        require(number(q, "energy_min") == min(number(r, "E") for r in t)
+                and number(q, "energy_max") == max(number(r, "E") for r in t)
+                and number(q, "residual_max") == max(number(r, "residual") for r in t)
+                and int(q["basis_dimension"]) == int(t[0]["dim"]), "physics summary")
+    pair = load("basis-v5-31553-paired.csv")
+    by_pair = {(r["symmetry"], int(r["rep"])): r for r in pair}
+    require(len(pair) == len(by_pair) == 9 and set(by_pair) == {(s, i) for s in SYMS for i in (1, 2, 3)}, "pair coverage")
     for s in SYMS:
-        a = indexed["compare96_31553.jpmjpr1911", s, "v4", 96]
-        b = indexed["compare96_31553.jpmjpr1911", s, "v5", 96]
-        require(a["energy_min"] == b["energy_min"], "matched energy")
-        ratios = [float(a[k]) / float(b[k]) for k in ("lex_setup_s_median", "phase_basis_end_s_median", "wall_s_median")]
-        times = [float(indexed["scaling_31554.jpmjpr1911", s, "v5", p]["wall_s_median"]) for p in THREADS]
-        best = min(range(len(times)), key=times.__getitem__)
-        print("{}: median ratios {}; best threads {}, speedup {:.4f}".format(
-            s, ", ".join("{:.4f}".format(x) for x in ratios), THREADS[best], times[0]/times[best]))
-    print("RECOVERED_AGGREGATES_PASS: 48 groups, 144 timed samples, 192 reported passed executions; raw archive not verified")
+        a = timed_groups["compare96_31553.jpmjpr1911", s, "v4", 96]
+        b = timed_groups["compare96_31553.jpmjpr1911", s, "v5", 96]
+        result = []
+        for i, (x, y) in enumerate(zip(a, b), 1):
+            z = by_pair[s, i]
+            require(x["rep"] == y["rep"] == str(i) and x["basis_chunk"] == y["basis_chunk"]
+                    and number(x, "E") == number(y, "E") and number(z, "E_delta") == 0, "matched trial")
+            for label, metric in (("setup_ratio", "lex_setup_s"), ("basis_ratio", "phase_basis_end_s"), ("wall_ratio", "wall_s")):
+                require(number(z, label) == number(x, metric)/number(y, metric), "paired ratio")
+            result.append(z)
+        print(s, "paired medians", [median(number(z, k) for z in result) for k in ("setup_ratio", "basis_ratio", "wall_ratio")])
+    print("ED2_BASIS_V5_TABLES_PASS: 264 trials, 48 groups, 144 timed records, 9 matched pairs; native archive not replayed")
 
 if __name__ == "__main__":
     main()
