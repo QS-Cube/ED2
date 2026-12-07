@@ -75,6 +75,13 @@ rejected with an early diagnostic. See the
 [integer kinds and large basis guide](docs/development/integer-kinds.md)
 for limits, checked conversions, and checkpoint compatibility.
 
+For large single-node jobs, [near-int32 capacity](docs/development/near-int32-capacity.md)
+documents an optional count-then-fill basis builder, bounded V3 checkpoint
+verification, per-phase allocation guards, a geometry-independent memory
+planner, and the one-job PRESTO qualification. The 32-bit endpoint is a
+representation limit; available memory and the selected solver determine
+which dimensions can actually run.
+
 The audit used Debian 13/GNU Fortran 14.2 and system BLAS/LAPACK. The repository
 CI also exercises GNU Fortran 13 and 14 on Ubuntu 24.04; this is not a blanket
 claim of portability to all compilers and platforms.

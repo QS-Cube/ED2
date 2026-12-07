@@ -3,15 +3,17 @@
 This guide describes general caching features integrated into the
 official [QS-Cube/ED2](https://github.com/QS-Cube/ED2) `main` branch
 via [PR #1](https://github.com/QS-Cube/ED2/pull/1) on 19 November 2026.
-These options are **disabled by default**. Tagged releases, previously
+The four original cache-selection options are **disabled by default**.
+Construction accelerators added later have their own defaults in the table
+below. Tagged releases, previously
 built executables, and deployed documentation may lag upstream `main`;
 check the executable's source commit before enabling an option.
 
 These cache options preserve the Hamiltonian action of the corresponding
 physical row generator. They do not validate the input model or correct an
 invalid symmetry projection.
-Most controls are intentionally **off by default**; explicit opt-in
-and a suitable verification run are recommended. A valid spatial
+Top-level cache modes require explicit opt-in and a suitable verification
+run. A valid spatial
 symmetry must commute with the entire Hamiltonian, including all
 oriented DM couplings and fields.
 
@@ -131,6 +133,10 @@ the dimension of the cached matrix.
 
 ## Generic optional cache controls
 
+The [single-node capacity guide](../development/near-int32-capacity.md)
+describes `ED2_BASIS_BUILD=two_pass`, chunked V3 checkpoints and the generic
+memory planner. They apply independently of particle count and geometry.
+
 The following environment variables describe this development source.
 The batch-size and scratch-storage options were added after the original
 cache controls. Check the source revision used to build an executable;
@@ -144,6 +150,14 @@ do not assume an older tagged release includes every option below.
 | `ED2_CSR_DIRECT_BUILD=1` | Builds exact ordered complex CSR directly in **two physical row-generation passes**, using bounded staging batches rather than a complete padded matrix | Requires both CSR and release flags, and a full cache. Uses less simultaneous cache-array payload but computes each row twice; may be slower during initialization |
 | `ED2_CSR_DIRECT_BATCH_ROWS` | Sets the maximum staging batch size, integer 1 through 65536 (default 64) | Applies only with direct build. Larger batches can improve setup scaling but increase temporary memory; actual rows are capped at the reduced dimension |
 | `ED2_CSR_DIRECT_METHOD` | Selects `two_pass` (default) or `spool` | Read only with direct build. `spool` generates each physical row once and temporarily writes its records to an unnamed scratch file; final CSR arrays and H*x are unchanged. Requires scratch capacity and adds sequential I/O |
+| `ED2_CACHE_OCCUPATIONS` | Defaults to `1`; `0` retains repeated occupation counts | Used only when rows are cached. Bounded integer lookup falls back to counting for sparse/tiny/oversized cases or allocation failure; no floating-point or record-order change |
+| `ED2_CSR_SPOOL_FIRST_TOUCH` | Defaults to `1`; `0` restores serial first writes | Read only for direct spool construction. A static parallel initialization of final CSR storage improves initial placement on the measured PRESTO node; actual NUMA placement depends on runtime and OS |
+| `ED2_CSR_PARALLEL_PACK` | Defaults to `1`; `0` restores serial packing | Read only for padded-to-CSR conversion. Parallel copies preserve the order within every row; they do not allocate another full CSR array |
+
+These three construction accelerators do not enable any top-level cache
+mode by themselves. All existing cache-selection defaults remain unchanged.
+The bounded occupation scratch is at most 64 KiB per worker and 8 MiB per
+team. The spool-scatter prototype is not a production path.
 
 The four Boolean flags are omitted/zero by default. In the iterative cache path
 (`ALG=1` or `ALG=2`), invalid values or incompatible prerequisites are rejected.

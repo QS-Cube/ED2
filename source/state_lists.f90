@@ -1,6 +1,7 @@
 module state_lists
   use iso_fortran_env, only: int64
-  use ed2_kinds, only: index_int, checked_index
+  use ed2_kinds, only: index_int, checked_index, checked_offset_add, checked_offset_product, &
+    require_memory_budget
   use lex_symmetry, only: lex_prepare, lex_reset, lex_ready, lex_orbit_min, lex_canonical, lex_weight, &
     lex_group_order, lex_word_count, lex_table_bytes, lex_setup_seconds
   implicit none
@@ -44,7 +45,8 @@ module state_lists
   ! Representative convention is selected once on the serial setup path.
   logical, private, save :: basis_lex_enabled = .false.
   private :: allocate_lists_omp_SQ_lex, lex_candidate_tables, lex_candidate_unrank, lex_candidate_next
-  private :: checked_basis_sum
+  private :: checked_basis_sum, sort_basis_pairs, basis_two_pass_scan, basis_two_pass_tables
+  private :: allocate_lists_two_pass, basis_build_two_pass, basis_storage_guard, basis_resident_payload_bytes
   private :: list_fly_32, list_fly_64, checkstate_SQ_32, checkstate_SQ_64
   private :: representative_SQ_32, representative_SQ_64
   interface list_fly
@@ -955,6 +957,7 @@ contains
     integer(int64) :: a(*),x,t8
     integer :: o(*),first,last,i,j
     integer :: t
+    if(first>=last)return
     x = a( first + (last-first) / 2 )
     i = first
     j = last
@@ -975,10 +978,345 @@ contains
     if (j + 1 < last)  call qsort_w_order(a, o, j + 1, last)
   end subroutine qsort_w_order
 
+  logical function basis_build_two_pass() result(enabled)
+    character(len=32) :: option
+    integer :: status
+    call get_environment_variable('ED2_BASIS_BUILD',option,status=status)
+    if(status==1)then
+      option='retained'
+    else if(status/=0)then
+      error stop 'Cannot read ED2_BASIS_BUILD; use retained or two_pass'
+    end if
+    select case(trim(adjustl(option)))
+    case('retained'); enabled=.false.
+    case('two_pass'); enabled=.true.
+    case default; error stop 'ED2_BASIS_BUILD must be retained or two_pass'
+    end select
+    write(*,'(a,a)')'ED2_BASIS_BUILD ',trim(adjustl(option))
+  end function basis_build_two_pass
+
+  ! This partition arithmetic also works when total is INT64_MAX.  In
+  ! particular, neither total+nparts-1 nor total*part is evaluated.
+  subroutine basis_partition_bounds(total,nparts,part,first,last)
+    integer(int64), intent(in) :: total
+    integer, intent(in) :: nparts,part
+    integer(int64), intent(out) :: first,last
+    integer(int64) :: width,extra,p
+    if(total<1_int64.or.nparts<1)error stop 'Invalid basis partition dimensions'
+    if(int(nparts,int64)>total.or.part<1.or.part>nparts)error stop 'Invalid basis partition index'
+    width=total/int(nparts,int64)
+    extra=mod(total,int(nparts,int64))
+    p=int(part-1,int64)
+    first=p*width+min(p,extra)+1_int64
+    last=(first-1_int64)+width
+    if(int(part,int64)<=extra)last=last+1_int64
+  end subroutine basis_partition_bounds
+
+  function basis_resident_payload_bytes() result(bytes)
+    use input_param, only: resident_input_payload_bytes
+    integer(int64) :: bytes
+    bytes=resident_input_payload_bytes(.false.)
+    if(allocated(cum_ltd_rep_combination))bytes=checked_offset_add(bytes, &
+      checked_offset_product(8_int64,size(cum_ltd_rep_combination,kind=int64),'Basis counting table'), &
+      'Resident basis table payload')
+    if(allocated(ltd_rep_combination))bytes=checked_offset_add(bytes, &
+      checked_offset_product(8_int64,size(ltd_rep_combination,kind=int64),'Basis exact counting table'), &
+      'Resident basis table payload')
+    if(allocated(basis_inverse))bytes=checked_offset_add(bytes, &
+      checked_offset_product(4_int64,size(basis_inverse,kind=int64),'Basis inverse maps'),'Resident basis table payload')
+    if(allocated(basis_stream_caps))bytes=checked_offset_add(bytes, &
+      checked_offset_product(4_int64,size(basis_stream_caps,kind=int64),'Basis capacities'),'Resident basis table payload')
+    if(allocated(basis_next_site))bytes=checked_offset_add(bytes, &
+      checked_offset_product(4_int64,size(basis_next_site,kind=int64),'Basis successor table'),'Resident basis table payload')
+    if(allocated(basis_lowest_occupation))bytes=checked_offset_add(bytes, &
+      checked_offset_product(4_int64,size(basis_lowest_occupation,kind=int64),'Basis initial state'),'Resident basis table payload')
+    if(allocated(symmetry_lower))bytes=checked_offset_add(bytes, &
+      checked_offset_product(4_int64,size(symmetry_lower,kind=int64),'Symmetry lower bounds'),'Resident basis table payload')
+    if(allocated(symmetry_maps))bytes=checked_offset_add(bytes, &
+      checked_offset_product(4_int64,size(symmetry_maps,kind=int64),'Symmetry maps'),'Resident basis table payload')
+    if(allocated(symmetry_word_ell))bytes=checked_offset_add(bytes, &
+      checked_offset_product(4_int64,size(symmetry_word_ell,kind=int64),'Symmetry words'),'Resident basis table payload')
+    if(allocated(symmetry_masks))bytes=checked_offset_add(bytes, &
+      checked_offset_product(8_int64,size(symmetry_masks,kind=int64),'Symmetry masks'),'Resident basis table payload')
+    bytes=checked_offset_add(bytes,lex_table_bytes,'Resident basis and lex table payload')
+  end function basis_resident_payload_bytes
+
+  subroutine basis_storage_guard(dimension,metadata_bytes)
+    use input_param, only: NODmax
+    use omp_lib, only: omp_get_max_threads
+    integer(int64), intent(in) :: dimension,metadata_bytes
+    integer(int64) :: bytes,worker_bytes
+    bytes=checked_offset_product(16_int64,dimension,'Basis final payload')
+    bytes=checked_offset_add(bytes,metadata_bytes,'Basis metadata payload')
+    bytes=checked_offset_add(bytes,basis_resident_payload_bytes(),'Basis resident input and table payload')
+    worker_bytes=checked_offset_product(8_int64,int(NODmax,int64),'Basis worker occupations')
+    worker_bytes=checked_offset_product(worker_bytes,int(omp_get_max_threads(),int64),'Basis worker payload')
+    bytes=checked_offset_add(bytes,worker_bytes,'Basis construction payload')
+    ! This is a major-array payload check, not an RSS prediction.  The user's
+    ! reserve must cover compiler temporaries, runtime stacks, caller-owned
+    ! solver vectors and allocator overhead outside this accounted payload.
+    call require_memory_budget(bytes,'Basis construction major-array payload')
+    write(*,'(a,i0)')'ED2_BASIS_MAJOR_PAYLOAD_BYTES ',bytes
+  end subroutine basis_storage_guard
+
+  ! Generate the same candidate classes as the retained builder.  The colex
+  ! route visits every raw rank.  The lex route preserves the certified
+  ! point-orbit anchor classes, including the separate vacuum class.
+  subroutine basis_two_pass_tables(anchor,raw_dimension,caps,dp,next_site,lowest,count,workspace_bytes)
+    use input_param, only: NOS,NODmin,NODmax,local_NODmax
+    integer, intent(in) :: anchor
+    integer(int64), intent(in) :: raw_dimension,workspace_bytes
+    integer, allocatable, intent(out) :: caps(:),next_site(:),lowest(:)
+    integer(int64), allocatable, intent(out) :: dp(:,:)
+    integer(int64), intent(out) :: count
+    integer :: site,status
+    integer(int64) :: limit
+    count=0_int64
+    if(.not.basis_lex_enabled.or.anchor==0)then
+      allocate(caps(0:0),dp(-1:0,0:0),next_site(0:0),lowest(0),stat=status)
+      if(status/=0)error stop 'Basis two-pass placeholder allocation failed'
+      caps=0; dp=0_int64; next_site=0
+      if(.not.basis_lex_enabled)then
+        count=raw_dimension
+      else if(NODmin==0)then
+        count=1_int64
+      end if
+      return
+    end if
+    allocate(caps(0:NOS),stat=status)
+    if(status/=0)error stop 'Basis two-pass local-capacity allocation failed'
+    if(NODmax==0.or.lex_orbit_min(anchor)/=anchor.or.local_NODmax(anchor)==0)return
+    caps(0)=NODmax-NODmin
+    do site=1,NOS
+      caps(site)=0
+      if(lex_orbit_min(site)>=anchor)caps(site)=local_NODmax(site)
+    end do
+    caps(anchor)=caps(anchor)-1
+    limit=raw_dimension
+    if(limit<huge(limit))limit=limit+1_int64
+    call lex_candidate_tables(caps,NODmax-1,limit,dp,next_site,lowest,workspace_bytes)
+    count=dp(NOS,NODmax-1)
+    if(count>raw_dimension)error stop 'Lex anchor class exceeds the raw dimension'
+  end subroutine basis_two_pass_tables
+
+  subroutine basis_two_pass_scan(anchor,first,last,caps,dp,next_site,lowest,fill,base,expected,accepted)
+    use input_param, only: NOS,NODmin,NODmax,rk1,rk2,rk3,rk4,rk5,rk6,list_s,list_r
+    integer, intent(in) :: anchor,caps(0:),next_site(0:),lowest(:)
+    integer(int64), intent(in) :: first,last,dp(-1:,0:),base,expected
+    logical, intent(in) :: fill
+    integer(int64), intent(out) :: accepted
+    integer, allocatable :: n(:),work(:)
+    integer :: k,insert_position,status,number
+    integer(int64) :: ordinal,rank
+    real(8) :: weight
+    logical :: advanced
+    number=NODmax
+    if(basis_lex_enabled.and.anchor>0)number=NODmax-1
+    allocate(n(NODmax),work(number),stat=status)
+    if(status/=0)error stop 'Basis two-pass worker allocation failed'
+    if(.not.basis_lex_enabled)then
+      n=list_fly(first,NODmax,NODmin,NOS)
+    else if(anchor==0)then
+      n=0
+    else
+      call lex_candidate_unrank(first,caps,number,dp,work)
+    end if
+    accepted=0_int64
+    ordinal=first
+    do
+      if(.not.basis_lex_enabled)then
+        call checkstate_occupation_SQ(n,work,weight,NODmax,rk1,rk2,rk3,rk4,rk5,rk6)
+      else
+        if(anchor>0)then
+          insert_position=1
+          do k=1,number
+            if(work(k)>anchor)exit
+            insert_position=insert_position+1
+          end do
+          if(insert_position>1)n(1:insert_position-1)=work(1:insert_position-1)
+          n(insert_position)=anchor
+          if(insert_position<=number)n(insert_position+1:NODmax)=work(insert_position:number)
+        end if
+        call lex_weight(n,weight)
+      end if
+      if(weight>1.0d-15)then
+        if(accepted==int(huge(0_index_int),int64)) &
+          error stop 'Reduced basis exceeds the supported LP64 index range during count pass'
+        accepted=accepted+1_int64
+        if(fill)then
+          if(accepted>expected)error stop 'Basis count/fill representative count mismatch'
+          rank=ordinal
+          if(basis_lex_enabled)rank=inv_list(n,NODmax)
+          list_s(base+accepted)=rank
+          list_r(base+accepted)=sqrt(weight)
+        end if
+      end if
+      if(ordinal==last)exit
+      if(.not.basis_lex_enabled)then
+        call advance_basis_occupation(n,NODmax,advanced)
+      else
+        call lex_candidate_next(work,number,caps,next_site,lowest,advanced)
+      end if
+      if(.not.advanced)error stop 'Basis two-pass successor ended before the partition boundary'
+      ordinal=ordinal+1_int64
+    end do
+  end subroutine basis_two_pass_scan
+
+  subroutine allocate_lists_two_pass()
+    use input_param, only: NOS,NODmax,THS,list_s,list_r
+    use omp_lib
+    integer, parameter :: maximum_count_slots=1048576
+    integer :: anchor,last_anchor,max_parts,nparts,part,status,dimension32
+    integer(int64) :: raw_dimension,total,candidates,count,first,last,accepted,base,metadata_bytes,i
+    integer(int64) :: candidate_bytes,max_candidate_bytes
+    integer(int64), allocatable :: counts(:,:),class_dimensions(:),starts(:),dp(:,:)
+    integer, allocatable :: caps(:),next_site(:),lowest(:)
+    real(8) :: started
+    started=omp_get_wtime()
+    raw_dimension=raw_basis_dimension()
+    if(raw_dimension<1_int64)error stop 'Representative construction requires a nonempty space'
+    ! The certified identity route already writes exact final arrays directly.
+    if(basis_lex_enabled.and.lex_group_order==1_int64)then
+      dimension32=checked_index(raw_dimension,'Reduced identity basis dimension')
+      call basis_storage_guard(raw_dimension,0_int64)
+      call allocate_lists_omp_SQ_lex()
+      return
+    end if
+    last_anchor=0
+    if(basis_lex_enabled)then
+      last_anchor=NOS
+      if(int(NOS,int64)+1_int64>int(maximum_count_slots,int64)) &
+        error stop 'Too many lex anchor classes for the bounded two-pass metadata'
+    else
+      call prepare_basis_prefilter()
+      call prepare_basis_streaming()
+    end if
+    max_parts=int(min(4096_int64,max(1_int64,8_int64*int(omp_get_max_threads(),int64))))
+    max_parts=min(max_parts,(maximum_count_slots-(last_anchor+1))/(last_anchor+2))
+    if(max_parts<1)error stop 'Too many basis classes for the 8 MiB two-pass metadata bound'
+    metadata_bytes=8_int64*(int(max_parts,int64)*int(last_anchor+1,int64)+ &
+      int(last_anchor+1,int64)+int(max_parts,int64))
+    call require_memory_budget(metadata_bytes,'Basis two-pass metadata payload')
+    allocate(counts(max_parts,0:last_anchor),class_dimensions(0:last_anchor),starts(max_parts),stat=status)
+    if(status/=0)error stop 'Basis two-pass count metadata allocation failed'
+    counts=0_int64; class_dimensions=0_int64
+    total=0_int64; candidates=0_int64; max_candidate_bytes=0_int64
+    do anchor=0,last_anchor
+      call basis_two_pass_tables(anchor,raw_dimension,caps,dp,next_site,lowest,count,metadata_bytes)
+      candidate_bytes=0_int64
+      if(allocated(caps))candidate_bytes=checked_offset_add(candidate_bytes, &
+        checked_offset_product(4_int64,size(caps,kind=int64),'Basis candidate capacities'),'Basis candidate tables')
+      if(allocated(dp))candidate_bytes=checked_offset_add(candidate_bytes, &
+        checked_offset_product(8_int64,size(dp,kind=int64),'Basis candidate counts'),'Basis candidate tables')
+      if(allocated(next_site))candidate_bytes=checked_offset_add(candidate_bytes, &
+        checked_offset_product(4_int64,size(next_site,kind=int64),'Basis candidate successors'),'Basis candidate tables')
+      if(allocated(lowest))candidate_bytes=checked_offset_add(candidate_bytes, &
+        checked_offset_product(4_int64,size(lowest,kind=int64),'Basis candidate minimum'),'Basis candidate tables')
+      max_candidate_bytes=max(max_candidate_bytes,candidate_bytes)
+      class_dimensions(anchor)=count
+      if(count>raw_dimension-candidates)error stop 'Basis two-pass candidate classes overlap'
+      candidates=candidates+count
+      if(count>0_int64)then
+        nparts=int(min(int(max_parts,int64),count))
+        !$omp parallel do schedule(dynamic,1) private(part,first,last,accepted,dimension32)
+        do part=1,nparts
+          call basis_partition_bounds(count,nparts,part,first,last)
+          call basis_two_pass_scan(anchor,first,last,caps,dp,next_site,lowest,.false.,0_int64,0_int64,accepted)
+          counts(part,anchor)=accepted
+          !$omp critical(ed2_basis_count)
+          total=checked_basis_sum(total,accepted)
+          dimension32=checked_index(total,'Reduced basis dimension during count pass')
+          !$omp end critical(ed2_basis_count)
+        end do
+        !$omp end parallel do
+      end if
+      if(allocated(caps))deallocate(caps)
+      if(allocated(dp))deallocate(dp)
+      if(allocated(next_site))deallocate(next_site)
+      if(allocated(lowest))deallocate(lowest)
+    end do
+    if(total==0_int64)error stop 'THS = 0: the requested symmetry sector is empty'
+    THS=checked_index(total,'Reduced basis dimension')
+    call basis_storage_guard(total,checked_offset_add(metadata_bytes,max_candidate_bytes,'Basis workspace payload'))
+    allocate(list_s(THS),list_r(THS),stat=status)
+    if(status/=0)error stop 'Basis two-pass final allocation failed'
+    base=0_int64
+    do anchor=0,last_anchor
+      count=class_dimensions(anchor)
+      if(count==0_int64)cycle
+      call basis_two_pass_tables(anchor,raw_dimension,caps,dp,next_site,lowest,accepted,metadata_bytes)
+      if(accepted/=count)error stop 'Basis two-pass candidate count changed between passes'
+      nparts=int(min(int(max_parts,int64),count))
+      do part=1,nparts
+        starts(part)=base
+        base=checked_basis_sum(base,counts(part,anchor))
+      end do
+      if(base>total)error stop 'Basis two-pass fill offsets exceed the counted dimension'
+      !$omp parallel do schedule(dynamic,1) private(part,first,last,accepted)
+      do part=1,nparts
+        call basis_partition_bounds(count,nparts,part,first,last)
+        call basis_two_pass_scan(anchor,first,last,caps,dp,next_site,lowest,.true., &
+          starts(part),counts(part,anchor),accepted)
+        if(accepted/=counts(part,anchor))error stop 'Basis count/fill representative count mismatch'
+      end do
+      !$omp end parallel do
+      deallocate(caps,dp,next_site,lowest)
+    end do
+    if(base/=total)error stop 'Basis two-pass fill did not cover the counted dimension'
+    if(basis_lex_enabled.and.total>1_int64)call sort_basis_pairs(list_s,list_r,1_int64,total)
+    do i=2_int64,total
+      if(list_s(i)<=list_s(i-1_int64))error stop 'Basis two-pass ranks must be distinct and increasing'
+    end do
+    write(*,'(a)')'ED2_BASIS_ENGINE mode=two_pass'
+    write(*,'(a,i0)')'ED2_BASIS_COUNT_METADATA_BYTES ',metadata_bytes
+    write(*,'(a,i0)')'ED2_BASIS_CANDIDATE_TABLE_BYTES ',max_candidate_bytes
+    write(*,'(a,i0)')'ED2_BASIS_CANDIDATES_PER_PASS ',candidates
+    if(basis_lex_enabled)then
+      write(*,'(a,i0)')'ED2_LEX_CANDIDATES ',candidates
+      write(*,'(a,i0,a,i0,a,i0)')'ED2_LEX_CANDIDATE_COUNTS raw=',raw_dimension, &
+        ' anchored=',candidates,' representatives=',total
+      write(*,'(a,es24.15)')'ED2_LEX_ENUM_SECONDS ',omp_get_wtime()-started
+    end if
+  end subroutine allocate_lists_two_pass
+
+  recursive subroutine sort_basis_pairs(ranks,weights,first,last)
+    integer(int64), intent(inout) :: ranks(:)
+    real(8), intent(inout) :: weights(:)
+    integer(int64), intent(in) :: first,last
+    integer(int64) :: left,right,pivot,rank
+    real(8) :: weight
+    if(first>=last)return
+    pivot=ranks(first+(last-first)/2_int64)
+    left=first; right=last
+    do
+      do while(ranks(left)<pivot)
+        left=left+1_int64
+      end do
+      do while(pivot<ranks(right))
+        right=right-1_int64
+      end do
+      if(left>=right)exit
+      rank=ranks(left); ranks(left)=ranks(right); ranks(right)=rank
+      weight=weights(left); weights(left)=weights(right); weights(right)=weight
+      left=left+1_int64; right=right-1_int64
+    end do
+    if(first<left-1_int64)call sort_basis_pairs(ranks,weights,first,left-1_int64)
+    if(right+1_int64<last)call sort_basis_pairs(ranks,weights,right+1_int64,last)
+  end subroutine sort_basis_pairs
+
   subroutine allocate_lists_omp_SQ
+    use input_param, only: list_s,list_r
     character(len=32) :: engine
     integer :: option_status
+    logical :: two_pass
+    if(allocated(list_s).or.allocated(list_r)) &
+      error stop 'Deallocate the existing basis before constructing another basis'
+    two_pass=basis_build_two_pass()
     call prepare_representative_convention()
+    if(two_pass)then
+      call allocate_lists_two_pass()
+      return
+    end if
     if(basis_lex_enabled)then
       call allocate_lists_omp_SQ_lex()
       return
@@ -1259,7 +1597,8 @@ contains
       last=first+min(int(chunk_size-1,int64),raw_dimension-first)
       n=list_fly(first,NODmax,NODmin,NOS)
       used=0
-      do i=first,last
+      i=first
+      do
         call checkstate_occupation_SQ(n,np,weight,NODmax,rk1,rk2,rk3,rk4,rk5,rk6)
         if(weight>1.0d-15)then
           if(used==capacity)then
@@ -1277,10 +1616,10 @@ contains
           buffer_rank(used)=i
           buffer_weight(used)=weight
         end if
-        if(i<last)then
-          call advance_basis_occupation(n,NODmax,advanced)
-          if(.not.advanced)error stop 'Occupation successor ended before the declared raw dimension'
-        end if
+        if(i==last)exit
+        call advance_basis_occupation(n,NODmax,advanced)
+        if(.not.advanced)error stop 'Occupation successor ended before the declared raw dimension'
+        i=i+1_int64
       end do
       chunks(c)%count=used
       if(used>0)then
@@ -1306,12 +1645,12 @@ contains
     if(allocation_status/=0)error stop 'Representative basis allocation failed'
     ! Chunks are disjoint increasing rank intervals. Within each chunk the
     ! retained ranks increase, so their ordered concatenation is already sorted.
-    !$omp parallel do private(c,k)
+    !$omp parallel do private(c,i)
     do c=1,nchunks
       if(chunks(c)%count>0)then
         list_s(offset(c-1)+1:offset(c))=chunks(c)%rank
-        do k=1,chunks(c)%count
-          list_r(offset(c-1)+k)=sqrt(chunks(c)%weight(k))
+        do i=1_int64,int(chunks(c)%count,int64)
+          list_r(int(offset(c-1),int64)+i)=sqrt(chunks(c)%weight(i))
         end do
       end if
     end do
@@ -1320,13 +1659,16 @@ contains
     THS=a
   end subroutine allocate_lists_omp_SQ_stream
 
-  subroutine lex_candidate_tables(caps,number,limit,dp,next_site,lowest)
+  subroutine lex_candidate_tables(caps,number,limit,dp,next_site,lowest,workspace_bytes)
+    use input_param, only: NODmax
+    use omp_lib, only: omp_get_max_threads
+    integer(int64), optional, intent(in) :: workspace_bytes
     integer, intent(in) :: caps(0:),number
     integer(int64), intent(in) :: limit
     integer(int64), allocatable, intent(out) :: dp(:,:)
     integer, allocatable, intent(out) :: next_site(:),lowest(:)
     integer :: nsites,s,k,q,used,take,next_active,allocation_status
-    integer(int64) :: count,bytes
+    integer(int64) :: count,bytes,required,worker_bytes
     nsites=ubound(caps,1)
     ! Saturation is sufficient for unranking: every requested ordinal is at
     ! most the raw dimension. It also avoids overflow in unused middle rows.
@@ -1334,6 +1676,17 @@ contains
       (256_int64*1024_int64*1024_int64)/(8_int64*(int(number,int64)+1_int64))) &
       error stop 'Lex candidate counting table exceeds 256 MiB'
     bytes=8_int64*(int(nsites,int64)+2_int64)*(int(number,int64)+1_int64)
+    required=checked_offset_add(bytes,basis_resident_payload_bytes(),'Lex candidate allocation payload')
+    ! caps already belongs to the caller. The successor and lowest-state
+    ! arrays are allocated here alongside dp. Count all three exactly once.
+    required=checked_offset_add(required,checked_offset_product(4_int64, &
+      size(caps,kind=int64)+int(nsites,int64)+1_int64+int(number,int64),'Lex candidate index arrays'), &
+      'Lex candidate allocation payload')
+    if(present(workspace_bytes))required=checked_offset_add(required,workspace_bytes,'Lex candidate live workspace')
+    worker_bytes=checked_offset_product(8_int64,int(NODmax,int64),'Lex basis worker occupations')
+    worker_bytes=checked_offset_product(worker_bytes,int(omp_get_max_threads(),int64),'Lex basis worker payload')
+    required=checked_offset_add(required,worker_bytes,'Lex candidate construction payload')
+    call require_memory_budget(required,'Lex candidate table allocation')
     allocate(dp(-1:nsites,0:number),next_site(0:nsites),lowest(number),stat=allocation_status)
     if(allocation_status/=0)error stop 'Lex candidate table allocation failed'
     dp=0_int64
@@ -1423,7 +1776,7 @@ contains
     integer(int64) :: raw_dimension,candidate_dimension,first,last,i,total_count
     integer(int64), allocatable :: dp(:,:)
     integer, allocatable :: caps(:),next_site(:),lowest(:),offset(:)
-    integer, allocatable :: n(:),remaining(:),order(:)
+    integer, allocatable :: n(:),remaining(:)
     integer(int64), allocatable :: buffer_rank(:),grown_rank(:),all_rank(:)
     real(8), allocatable :: buffer_weight(:),grown_weight(:),all_weight(:)
     real(8) :: weight,start_seconds
@@ -1499,7 +1852,8 @@ contains
         if(lex_orbit_min(site)>=anchor)caps(site)=local_NODmax(site)
       end do
       caps(anchor)=caps(anchor)-1
-      call lex_candidate_tables(caps,number,limit,dp,next_site,lowest)
+      call lex_candidate_tables(caps,number,limit,dp,next_site,lowest, &
+        checked_offset_product(16_int64,int(total_capacity,int64),'Retained lex basis payload'))
       count=dp(NOS,number)
       if(count>raw_dimension)error stop 'Lex anchor class exceeds the raw dimension'
       if(count==0_int64)then
@@ -1532,7 +1886,8 @@ contains
         last=first+min(int(chunk_size-1,int64),candidate_dimension-first)
         call lex_candidate_unrank(first,caps,number,dp,remaining)
         used=0
-        do i=first,last
+        i=first
+      do
           insert_position=1
           do k=1,number
             if(remaining(k)>anchor)exit
@@ -1558,10 +1913,10 @@ contains
             buffer_rank(used)=inv_list(n,NODmax)
             buffer_weight(used)=weight
           end if
-          if(i<last)then
-            call lex_candidate_next(remaining,number,caps,next_site,lowest,advanced)
-            if(.not.advanced)error stop 'Lex candidate successor ended before the declared class dimension'
-          end if
+          if(i==last)exit
+          call lex_candidate_next(remaining,number,caps,next_site,lowest,advanced)
+          if(.not.advanced)error stop 'Lex candidate successor ended before the declared class dimension'
+          i=i+1_int64
         end do
         chunks(c)%count=used
         if(used>0)then
@@ -1608,26 +1963,35 @@ contains
     end do
     end if
     if(total_used==0)error stop 'THS = 0: the requested symmetry sector is empty'
-    allocate(list_s(total_used),list_r(total_used),order(total_used),stat=allocation_status)
-    if(allocation_status/=0)error stop 'Lex final basis allocation failed'
-    list_s=all_rank(1:total_used)
-    do i=1,total_used
-      order(i)=int(i,index_int)
-    end do
-    if(total_used>1)call qsort_w_order(list_s,order,1,total_used)
-    do i=1,total_used
-      list_r(i)=sqrt(all_weight(order(i)))
-    end do
-    if(total_used>1)then
-      if(any(list_s(2:total_used)<=list_s(1:total_used-1))) &
-        error stop 'Lex representative ranks must be distinct and increasing'
+    ! Keep each weight with its raw rank.  No dimension-sized permutation or
+    ! second rank/weight pair is needed.  Trim oversized retained capacities
+    ! one array at a time, so the rank copy is released before weight copying.
+    if(total_used>1)call sort_basis_pairs(all_rank,all_weight,1_int64,int(total_used,int64))
+    if(total_capacity==total_used)then
+      call move_alloc(all_rank,list_s)
+      call move_alloc(all_weight,list_r)
+    else
+      allocate(list_s(total_used),stat=allocation_status)
+      if(allocation_status/=0)error stop 'Lex final rank allocation failed'
+      list_s=all_rank(1:total_used)
+      deallocate(all_rank)
+      allocate(list_r(total_used),stat=allocation_status)
+      if(allocation_status/=0)error stop 'Lex final weight allocation failed'
+      list_r=all_weight(1:total_used)
+      deallocate(all_weight)
     end if
+    do i=1_int64,int(total_used,int64)
+      list_r(i)=sqrt(list_r(i))
+    end do
+    do i=2_int64,int(total_used,int64)
+      if(list_s(i)<=list_s(i-1_int64))error stop 'Lex representative ranks must be distinct and increasing'
+    end do
     THS=total_used
     write(*,'(a,i0)')'ED2_LEX_CANDIDATES ',candidate_count
     write(*,'(a,i0,a,i0,a,i0)')'ED2_LEX_CANDIDATE_COUNTS raw=',raw_dimension, &
       ' anchored=',candidate_count,' representatives=',total_used
     write(*,'(a,es24.15)')'ED2_LEX_ENUM_SECONDS ',omp_get_wtime()-start_seconds
-    deallocate(all_rank,all_weight,order,caps)
+    deallocate(caps)
   end subroutine allocate_lists_omp_SQ_lex
 
   function list_fly_32(t,NODmax,NODmin,NOS) result(ni)
@@ -1662,23 +2026,23 @@ contains
     integer, intent(out) :: b, bmin
     integer, intent(in) :: ls,le
     integer(int64), intent(in) :: s,list_s(ls:le)
-    integer :: bmax
-    bmin = ls; bmax = le
-    do
-       b = bmin + (bmax-bmin)/2
-       if(s<list_s(b))then
-          bmax = b-1
-       else if(list_s(b)<s)then
-          bmin = b+1
-       else
-          bmin = b
-          return
-       end if
-       if(bmin>bmax)then
-          b = -1
-          return
-       end if
+    integer(int64) :: lower,upper,middle
+    lower=int(ls,int64); upper=int(le,int64)
+    b=-1
+    do while(lower<=upper)
+      middle=lower+(upper-lower)/2_int64
+      if(s<list_s(middle))then
+        upper=middle-1_int64
+      else if(list_s(middle)<s)then
+        lower=middle+1_int64
+      else
+        b=int(middle,index_int); bmin=b
+        return
+      end if
     end do
+    ! A lower-bound result outside the public compact index type is rejected
+    ! explicitly, rather than wrapping INT32_MAX+1 into a negative position.
+    bmin=checked_index(lower,'Binary-search insertion position')
   end subroutine binary_search
 
   ! Rank/count keys are int64; the returned site positions are compact indices.
@@ -1686,21 +2050,22 @@ contains
     integer, intent(out) :: b, bmin
     integer, intent(in) :: ls,le
     integer(int64), intent(in) :: s,list_s(ls:le)
-    integer :: bmax
+    integer(int64) :: lower,upper,middle
     ! Cumulative counts can have plateaus, e.g. at zero-capacity sites.
     ! Unranking requires the FIRST index with count >= s.
-    bmin = ls; bmax = le
-    do while(bmin<=bmax)
-      b = bmin + (bmax-bmin)/2
-      if(list_s(b)<s)then
-        bmin = b+1
+    lower=int(ls,int64); upper=int(le,int64)
+    do while(lower<=upper)
+      middle=lower+(upper-lower)/2_int64
+      if(list_s(middle)<s)then
+        lower=middle+1_int64
       else
-        bmax = b-1
+        upper=middle-1_int64
       end if
     end do
-    b = -1
-    if(bmin<=le)then
-      if(list_s(bmin)==s)b=bmin
+    bmin=checked_index(lower,'Count-search insertion position')
+    b=-1
+    if(lower<=int(le,int64))then
+      if(list_s(lower)==s)b=bmin
     end if
   end subroutine binary_search_count64
 
@@ -1793,26 +2158,35 @@ contains
     nd(kr+1:) = n(kr+1:)
   end function j_flip_ni
 
-  subroutine findstate(s,list_s,b,m) 
+  subroutine findstate(s,list_s,b,m)
     integer, intent(out) :: b
     integer, intent(in) :: m
     integer(int64), intent(in) :: s,list_s(m)
-    integer :: bmin, bmax 
-    bmin = 1; bmax = m
-    do
-      b = bmin + (bmax-bmin)/2
-      if(s < list_s(b))then
-        bmax = b-1
-      else if(s > list_s(b))then
-        bmin = b+1
+    call findstate_range(s,list_s,1,m,b)
+  end subroutine findstate
+
+  ! The bounded form permits an exact upper-endpoint test on a tiny array
+  ! whose logical bounds are INT32_MAX-2:INT32_MAX.  Production lookup uses
+  ! this same implementation; only its public compact result is narrowed.
+  subroutine findstate_range(s,list_s,first,last,b)
+    integer, intent(out) :: b
+    integer, intent(in) :: first,last
+    integer(int64), intent(in) :: s,list_s(first:last)
+    integer(int64) :: lower,upper,middle
+    lower=int(first,int64); upper=int(last,int64)
+    b=-1
+    do while(lower<=upper)
+      middle=lower+(upper-lower)/2_int64
+      if(s<list_s(middle))then
+        upper=middle-1_int64
+      else if(s>list_s(middle))then
+        lower=middle+1_int64
       else
+        b=int(middle,index_int)
         return
       end if
-      if(bmin>bmax)then
-        b = -1; return
-      end if
     end do
-  end subroutine findstate
+  end subroutine findstate_range
 
   subroutine representative_SQ_32(NODmax,t,ell,n)
     integer, intent(in) :: NODmax
