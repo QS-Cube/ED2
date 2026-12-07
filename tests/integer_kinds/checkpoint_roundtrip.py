@@ -141,7 +141,7 @@ def main():
     for name, tag, version, diagnostic in (
             ('tag-v2-version1', b'ED2_WAVEFUNCTION_BASIS_V2', 1, 'tag and record version disagree'),
             ('tag-v1-version2', b'ED2_WAVEFUNCTION_BASIS_V1', 2, 'tag and record version disagree'),
-            ('unknown-version', b'ED2_WAVEFUNCTION_BASIS_V3', 3, 'Unknown wavefunction basis'),
+            ('unknown-version', b'ED2_WAVEFUNCTION_BASIS_V4', 4, 'Unknown wavefunction basis'),
             ('damaged-tag', b'XD2_WAVEFUNCTION_BASIS_V2', 2, 'unexpected trailing bytes')):
         changed = list(records)
         changed[0] = tag.ljust(32) + records[0][32:48] + struct.pack('=i', version)

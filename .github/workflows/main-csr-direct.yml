@@ -4,7 +4,9 @@ on:
   push:
     branches: [main]
     paths:
-      - "source/ham2vec.f90"
+      - "source/**"
+      - "tests/capacity_csr_optimizations.py"
+      - "tests/integer_kinds/**"
       - "tests/cpc_csr_direct_build_regression.py"
       - "tests/cpc_csr_direct_legacy_crossbuild.py"
       - "tests/cpc_cache_hotpath_regression.py"
@@ -12,7 +14,9 @@ on:
       - ".github/workflows/main-csr-direct.yml"
   pull_request:
     paths:
-      - "source/ham2vec.f90"
+      - "source/**"
+      - "tests/capacity_csr_optimizations.py"
+      - "tests/integer_kinds/**"
       - "tests/cpc_csr_direct_build_regression.py"
       - "tests/cpc_csr_direct_legacy_crossbuild.py"
       - "tests/cpc_cache_hotpath_regression.py"
@@ -89,6 +93,23 @@ jobs:
             --output "$RUNNER_TEMP/cache-hotpath-o2" \
             --threads 1,4 --timeout 180
           test -s "$RUNNER_TEMP/cache-hotpath-o2/summary.json"
+      - name: Generic bounded-capacity controls and small one-job qualification
+        env:
+          ED2_FC: gfortran-${{ matrix.gnu }}
+          ED2_FCFLAGS: -O2 -fopenmp
+        run: |
+          python3 -B tests/capacity_csr_optimizations.py \
+            --driver "$RUNNER_TEMP/cpc-direct-csr-driver" \
+            --reference-driver "$RUNNER_TEMP/cpc-hotpath-reference-o2" \
+            --output "$RUNNER_TEMP/capacity-controls"
+          python3 -B tests/integer_kinds/capacity_checkpoint.py \
+            --fc gfortran-${{ matrix.gnu }} --out "$RUNNER_TEMP/capacity-checkpoint"
+          python3 -B tests/integer_kinds/capacity_solver.py \
+            --fc gfortran-${{ matrix.gnu }} --out "$RUNNER_TEMP/capacity-solvers"
+          python3 -B tests/large_capacity/capacity_test.py
+          python3 -B tests/large_capacity/capacity_run.py \
+            --profile smoke --cpu-limit 2 --memory-gib 2 --budget-seconds 900 \
+            --out "$RUNNER_TEMP/capacity-smoke"
       - name: Checkout exact parent main before Hamiltonian row refactor
         uses: actions/checkout@v4
         with:
@@ -183,6 +204,10 @@ jobs:
         with:
           name: direct-complex-csr-gnu${{ matrix.gnu }}
           path: |
+            ${{ runner.temp }}/capacity-controls/summary.json
+            ${{ runner.temp }}/capacity-checkpoint/audit.json
+            ${{ runner.temp }}/capacity-solvers/audit.json
+            ${{ runner.temp }}/capacity-smoke.tar.gz
             ${{ runner.temp }}/csr-direct-o2/summary.json
             ${{ runner.temp }}/direct-crossbuild-o2/summary.json
             ${{ runner.temp }}/direct-crossbuild-ofast/summary.json

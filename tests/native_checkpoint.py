@@ -4,7 +4,7 @@ The production reader validates the metadata against the current basis.  This
 independent test reader validates record boundaries, the supported format and
 metadata shapes, and returns the actual coefficient payload.  It accepts both
 legacy single-record colex checkpoints and both per-vector basis formats
-(V1 int32 ranks and V2 int64 ranks).
+(V1 int32 ranks, V2 int64 ranks, and bounded-record V3).
 Only native-endian LP64 data with four- or eight-byte record markers are used
 by these small GNU/Intel fixtures; split Fortran subrecords are not accepted.
 """
@@ -45,6 +45,8 @@ def _layout(data, dimension, marker_size):
     payloads = [data[start:end] for start, end in records]
     header = payloads[0]
     tag = header[:32].rstrip(b' ')
+    if tag == b'ED2_WAVEFUNCTION_BASIS_V3':
+        return _layout_v3(data, dimension, marker_size, records, payloads)
     tagged = tag in BASIS_TAGS
     if tagged:
         if len(header) != 52 or len(records) != 7:
@@ -96,6 +98,67 @@ def _layout(data, dimension, marker_size):
                 convention=convention)
 
 
+def _layout_v3(data, dimension, marker_size, records, payloads):
+    """Independent small-fixture V3 reader; caller owns complete file bytes."""
+    header = payloads[0]
+    if len(header) != 52 or struct.unpack('=i', header[48:])[0] != 3:
+        raise ValueError('Wavefunction basis tag and record version disagree')
+    convention = header[32:48].rstrip(b' ')
+    if convention not in (b'colex-v1', b'lex-v1'):
+        raise ValueError('Unknown wavefunction representative convention')
+    if len(payloads) < 9 or len(payloads[1]) != 16 or len(payloads[5]) != 4:
+        raise ValueError('Invalid V3 metadata shape')
+    nsites, lo, hi, saved_dimension = struct.unpack('=4i', payloads[1])
+    if nsites < 1 or not 0 <= lo <= hi or saved_dimension != dimension:
+        raise ValueError('Wavefunction basis dimensions do not match the audit fixture')
+    if tuple(map(len, payloads[2:5])) != (48, 12 * nsites, 24 * (nsites + 1)):
+        raise ValueError('Invalid V3 sector, spin or generator record')
+    sectors = struct.unpack('=12i', payloads[2])
+    if any(period < 1 for period in sectors[:6]):
+        raise ValueError('Invalid V3 symmetry period')
+    caps = struct.unpack('={}i'.format(nsites), payloads[3][:4 * nsites])
+    spins = struct.unpack('={}d'.format(nsites), payloads[3][4 * nsites:])
+    if any(cap < 0 for cap in caps) or not all(math.isfinite(x) and x >= 0 for x in spins):
+        raise ValueError('Invalid V3 spin basis')
+    chunk, = struct.unpack('=i', payloads[5])
+    if not 1 <= chunk <= 65536:
+        raise ValueError('Invalid V3 chunk size')
+    chunks = (dimension + chunk - 1) // chunk
+    if len(records) != 7 + 2 * chunks:
+        raise ValueError('Invalid V3 record count')
+    previous = 0
+    ranges = []
+    for block, first in enumerate(range(1, dimension + 1, chunk)):
+        last = min(first + chunk - 1, dimension)
+        count = last - first + 1
+        basis = payloads[6 + block]
+        vector = payloads[6 + chunks + block]
+        if len(basis) != 16 + 16 * count or len(vector) != 16 + 16 * count:
+            raise ValueError('Invalid V3 chunk length')
+        if struct.unpack('=2q', basis[:16]) != (first, last):
+            raise ValueError('V3 representative chunk order mismatch')
+        if struct.unpack('=2q', vector[:16]) != (first, last):
+            raise ValueError('V3 vector chunk order mismatch')
+        ranks = struct.unpack('={}q'.format(count), basis[16:16 + 8 * count])
+        norms = struct.unpack('={}d'.format(count), basis[16 + 8 * count:])
+        for rank in ranks:
+            if rank <= previous:
+                raise ValueError('V3 representative ranks are not increasing')
+            previous = rank
+        if not all(math.isfinite(x) and x > 0 for x in norms):
+            raise ValueError('Invalid V3 normalization')
+        values = struct.unpack('={}d'.format(2 * count), vector[16:])
+        if not all(math.isfinite(x) for x in values):
+            raise ValueError('Nonfinite V3 wavefunction coefficient')
+        start, end = records[6 + chunks + block]
+        ranges.append((start + 16, end))
+    if payloads[-1] != b'ED2_WAVEFUNCTION_END_V3'.ljust(32):
+        raise ValueError('Invalid V3 completion marker')
+    return dict(marker_size=marker_size, payload_offset=ranges[0][0],
+                payload_size=16 * dimension, payload_ranges=ranges,
+                format='basis-v3', convention=convention.decode('ascii'))
+
+
 def checkpoint_layout(data, dimension):
     """Locate and validate a finite complex vector in a native checkpoint."""
     if dimension < 1:
@@ -112,5 +175,7 @@ def checkpoint_layout(data, dimension):
 def checkpoint_payload(data, dimension):
     """Return the validated coefficient bytes, excluding all metadata."""
     layout = checkpoint_layout(data, dimension)
+    if 'payload_ranges' in layout:
+        return b''.join(data[start:end] for start, end in layout['payload_ranges'])
     start = layout['payload_offset']
     return data[start:start + layout['payload_size']]

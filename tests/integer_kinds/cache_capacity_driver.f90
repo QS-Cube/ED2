@@ -6,7 +6,7 @@ program cache_capacity_driver
   use input_param
   use state_lists, only: get_cum_ltd_rep_combination
   use ham2vec, only: make_wk_loc_and_ele, configure_csr_complex_cache, ham_to_vec_wave_vector, &
-    csr_rowptr, csr_target, csr_coeff, csr_complex_cache
+    csr_rowptr, csr_target, csr_coeff, csr_complex_cache, csr_rowptr_extent
   implicit none
   character(len=32) :: command
   complex(8) :: vector(1), product(1)
@@ -49,14 +49,24 @@ program cache_capacity_driver
     MNTE=-1
     NO_two=huge(NO_two)/8+1
     call make_wk_loc_and_ele(THS)
+  case('maximum-width-budget')
+    MNTE=huge(MNTE)-1
+    call make_wk_loc_and_ele(THS)
   case('padded-bytes-overflow')
     THS=huge(THS)-1
     MNTE=huge(MNTE)-2
     call make_wk_loc_and_ele(THS)
-  case('packed-rowptr-overflow')
+  case('rowptr-extent')
+    call read_operand(2,left)
+    if(left<1_offset_int.or.left>int(huge(THS),offset_int)) &
+      error stop 'Test dimension outside reduced index range'
+    value=csr_rowptr_extent(int(left,index_int))
+    write(*,'(a,i0)')'ED2_ROWPTR_EXTENT=',value
+    stop
+  case('packed-rowptr-budget')
     wk_dim=huge(THS)
     call configure_csr_complex_cache(huge(THS))
-  case('direct-rowptr-overflow')
+  case('direct-rowptr-budget')
     call make_wk_loc_and_ele(huge(THS))
   case('invalid-dimension')
     call make_wk_loc_and_ele(0)

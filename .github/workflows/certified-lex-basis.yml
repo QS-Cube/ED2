@@ -7,6 +7,7 @@ on:
       - 'tests/lex_basis/**'
       - 'tests/lex_setup_v5/**'
       - 'tests/audit_basis_symmetry*'
+      - 'tests/capacity_basis*'
       - '.github/workflows/certified-lex-basis.yml'
   push:
     branches: [main]
@@ -14,6 +15,7 @@ on:
       - 'source/**'
       - 'tests/lex_basis/**'
       - 'tests/lex_setup_v5/**'
+      - 'tests/capacity_basis*'
       - '.github/workflows/certified-lex-basis.yml'
   workflow_dispatch:
 
@@ -63,12 +65,23 @@ jobs:
             --out "$RUNNER_TEMP/lex-setup-v5" --fc gfortran-${{ matrix.gnu }}
       - name: Preserve the existing ordered-word contract
         run: python3 -B tests/audit_basis_symmetry.py --fc gfortran-${{ matrix.gnu }}
+      - name: Near-int32 basis endpoints and bounded-memory construction
+        run: |
+          mkdir -p "$RUNNER_TEMP/frozen-capacity-main"
+          for file in ed2_kinds.f90 input_param.f90 lex_symmetry.f90 state_lists.f90; do
+            git show "924f181677146b1f533a86a2c45b64cd14e9eb10:source/$file" > "$RUNNER_TEMP/frozen-capacity-main/$file"
+          done
+          python3 -B tests/capacity_basis_regression.py \
+            --source "$PWD/source" --baseline-source "$RUNNER_TEMP/frozen-capacity-main" \
+            --output "$RUNNER_TEMP/capacity-basis" --fc gfortran-${{ matrix.gnu }}
       - name: Upload the exact validation record
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: certified-lex-gnu-${{ matrix.gnu }}
           path: |
+            ${{ runner.temp }}/capacity-basis/audit.json
+            ${{ runner.temp }}/capacity-basis/source-snapshot/
             ${{ runner.temp }}/lex-validation/audit.json
             ${{ runner.temp }}/lex-validation/cases.json
             ${{ runner.temp }}/lex-validation/source_snapshot/
