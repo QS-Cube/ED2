@@ -95,6 +95,9 @@ and [direct spool](../development/direct-complex-csr-spool.md).
 
 ## Compare one-time preparation and repeated action
 
+For thread-count comparisons, see [OpenMP scaling](openmp-scaling.md)
+for controlled placement, workload sizes and timing policy.
+
 For two cache choices A and B in a fixed problem, use an illustrative
 cost model with construction costs $c_A,c_B$ and measured mean action
 times $a_A,a_B$:

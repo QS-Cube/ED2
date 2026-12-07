@@ -18,7 +18,7 @@ For numerical correctness and physical equivalence, consult
 | [Basis construction](basis-construction.md) | Representative convention, exact search and builder | Raw and reduced dimensions, candidate count, group preparation, basis enumeration, peak memory |
 | [Hamiltonian construction](hamiltonian-caching.md) | Padded/CSR, row-capacity bound, direct construction | Row capacity, retained records, physical row generations, cache-build time, peak memory, scratch payload |
 | Hamiltonian action | Cache coverage/layout and thread count | Fixed-count action time, time per action, records visited, numerical agreement |
-| OpenMP scaling | Actual thread count on one node | Absolute times, speedup, parallel efficiency, resource placement |
+| [OpenMP scaling](openmp-scaling.md) | Actual thread count on one node | Absolute times, speedup, parallel efficiency, resource placement |
 | End-to-end eigensolve | Solver or implementation revision | Solver time, actual Hamiltonian actions, final residuals, total time, peak memory |
 | Single-node capacity | Reduced dimension, record count, memory budget | Completed stages, integer/array bounds, measured RSS and scheduler allocation |
 | Independent software comparison | Implementation under equivalent model and resource constraints | Matched physical space and target accuracy, phase-specific and end-to-end times |

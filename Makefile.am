@@ -65,6 +65,7 @@ EXTRA_DIST = \
   docs/vp/benchmark-methodology.md \
   docs/vp/basis-construction.md \
   docs/vp/hamiltonian-caching.md \
+  docs/vp/openmp-scaling.md \
   docs/vp/wk_dim_scaling.md \
   docs/vp/wk_dim_scaling.png \
   docs/vp/wk_dim_scaling.svg \
