@@ -230,14 +230,14 @@ The following table summarizes the structure of the input files used in the mixe
 | list_spin.dat | list_NODmax.dat | list_p1.dat | list_p2.dat |
 |---|---|---|---|
 | S   | min[2S, NODmax] | 3 | 1 |
-| 0.5 | 1               | 4 | 2L |
+| 0.5 | min[1, NODmax]  | 4 | 2L |
 | S   | min[2S, NODmax] | 5 | 2L − 1 |
-| 0.5 | 1               | 6 | 2L − 2 |
+| 0.5 | min[1, NODmax]  | 6 | 2L − 2 |
 | S   | min[2S, NODmax] | 7 | 2L − 3 |
-| 0.5 | 1               | 8 | 2L − 4 |
+| 0.5 | min[1, NODmax]  | 8 | 2L − 4 |
 | …   | …               | … | … |
 | S   | min[2S, NODmax] | 1 | 3 |
-| 0.5 | 1               | 2 | 2 |
+| 0.5 | min[1, NODmax]  | 2 | 2 |
 
 ### Column descriptions
 
@@ -269,9 +269,9 @@ the dihedral action for $L\ge 2$; the trivial character is compatible.
 
 The raw dimension of the fixed-$n$ space is the integer coefficient
 
-$
+$$
 D_{\mathrm{raw}}(n)=[x^n]\left((1+x+\cdots+x^{2S})(1+x)\right)^L.
-$
+$$
 
 It is a useful check of the printed `THS`; the reduced dimension `THS(k)`
 counts allowed orbit representatives, not simply $D_{\mathrm{raw}}/(2L)$.
@@ -306,15 +306,15 @@ distant sector crosses first. More generally, if $E_0(n)$ is the lowest
 energy over the physical spatial sectors at each lowering number, the
 sector $n$ minimizes the field-dependent energy exactly on the interval
 
-$
+$$
 \begin{aligned}
 h_-(n)&=\max_{m>n}\frac{E_0(n)-E_0(m)}{m-n},\\
 h_+(n)&=\min_{m<n}\frac{E_0(m)-E_0(n)}{n-m}.
 \end{aligned}
-$
+$$
 
 An empty maximum/minimum represents an unbounded endpoint. A sector with
-$h_->h_+$ never minimizes the energy; a zero-width interval is only a
+$h_-(n)>h_+(n)$ never minimizes the energy; a zero-width interval is only a
 crossing. Restrict the interval to $h\ge 0$ if studying positive fields.
 Equivalently construct the lower convex envelope of sector energies versus
 magnetization. For the ferrimagnetic multiplet with $S>1/2$, $n=L$ is the
@@ -333,11 +333,11 @@ For $L=2$ the ring is the complete bipartite graph on two sites of each
 sublattice. Define total sublattice operators $\mathbf A=\mathbf S_1+
 \mathbf S_3$ and $\mathbf B=\mathbf s_2+\mathbf s_4$. At zero field,
 
-$
+$$
 H=J\mathbf A\cdot\mathbf B
 =\frac{J}{2}\left(\mathbf T^2-\mathbf A^2-\mathbf B^2\right),
 \qquad \mathbf T=\mathbf A+\mathbf B.
-$
+$$
 
 For $S=1$ and $J=1$ the lowest energies in all nonnegative-magnetization
 sectors are:
@@ -373,38 +373,47 @@ dense solver. Make a fresh working directory and create these text files.
 /
 ```
 
-The accompanying files are given one line per site or interaction:
+The accompanying files are given one line per site or interaction.
+
+`list_spin.dat`:
 
 ```text
-# list_spin.dat (omit this label)
 1.0
 0.5
 1.0
 0.5
 ```
+
+`list_NODmax.dat`:
+
 ```text
-# list_NODmax.dat (omit this label)
 2
 1
 2
 1
 ```
+
+`list_p1.dat`:
+
 ```text
-# list_p1.dat (omit this label)
 3
 4
 1
 2
 ```
+
+`list_p2.dat`:
+
 ```text
-# list_p2.dat (omit this label)
 1
 4
 3
 2
 ```
+
+`list_xyz_dm_gamma.dat`:
+
 ```text
-# list_xyz_dm_gamma.dat (omit this label)
 1 2 1 1 1 0 0 0 0 0 0
 2 3 1 1 1 0 0 0 0 0 0
 3 4 1 1 1 0 0 0 0 0 0
@@ -524,6 +533,10 @@ thermodynamic width or uncertainty from a small set of finite gaps alone.
 # Benchmark Result
 
 ![hc_vs_S_for_web.svg](hc_vs_S_for_web.svg){ width="450" }
+
+The archived axes use $h_c/(JS)$ versus $1/S$. The finite-ring table
+above reports $h_c/J$, so divide its values by $S$ before comparing the
+vertical normalization.
 
 The original figure was presented as a comparison with DMRG and nonlinear
 spin-wave calculations. The exact sources of the plotted comparison points,
