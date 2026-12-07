@@ -236,5 +236,8 @@ jobs:
         with:
           name: ed2-ex9-candidate-gnu14
           path: ${{ runner.temp }}/ex9-evidence/
+          # Include the explicitly copied workflow under source-snapshot/.github.
+          # This directory contains only this job's generated evidence.
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 30
