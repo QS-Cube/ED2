@@ -57,7 +57,33 @@ EXTRA_DIST = test_ex1.sh test_common.sh \
              large_capacity/lex_capacity.py large_capacity/lex_capacity_driver.f90 \
              large_capacity/lex_capacity_pbs.py large_capacity/lex_capacity.pbs \
              large_capacity/lex_capacity_submit.sh large_capacity/lex_capacity_status.sh \
-             large_capacity/lex_capacity_test.py
+             large_capacity/lex_capacity_test.py \
+             scientific_applications/README.md \
+             scientific_applications/capture_build.py \
+             scientific_applications/fixtures/plateau4/input.dat \
+             scientific_applications/fixtures/plateau4/list_NODmax.dat \
+             scientific_applications/fixtures/plateau4/list_hvec.dat \
+             scientific_applications/fixtures/plateau4/list_ij_cf.dat \
+             scientific_applications/fixtures/plateau4/list_p1.dat \
+             scientific_applications/fixtures/plateau4/list_p2.dat \
+             scientific_applications/fixtures/plateau4/list_spin.dat \
+             scientific_applications/fixtures/plateau4/list_xyz_dm_gamma.dat \
+             scientific_applications/fixtures/response4/input.dat \
+             scientific_applications/fixtures/response4/list_NODmax.dat \
+             scientific_applications/fixtures/response4/list_hvec.dat \
+             scientific_applications/fixtures/response4/list_ij_cf.dat \
+             scientific_applications/fixtures/response4/list_spin.dat \
+             scientific_applications/fixtures/response4/list_xyz_dm_gamma.dat \
+             scientific_applications/run_native.py \
+             docs_qa/README.md \
+             docs_qa/candidate_inventory.py \
+             docs_qa/README.md \
+             docs_qa/candidate_inventory.py \
+             docs_qa/check_browser.py \
+             docs_qa/check_site.py \
+             docs_qa/site_contract.py \
+             docs_qa/test_site_links.py \
+             test_evidence_pipeline.py
 
 # check-long は“任意”なので自前ループで堅牢に実行
 LONG_TESTS = \

@@ -5,7 +5,8 @@ saturation: specify the source and observable, check the occupation window,
 characterize source dependence, and study size dependence with the appropriate
 order of limits. It
 includes exact response identities and a newly evaluated, independent
-four-spin NumPy reference. These provide checks for future native ED2 runs.
+four-spin NumPy reference. The [native application comparison suite](native-application-reproduction.md)
+executes the printed input and compares its spectrum and local magnetizations.
 
 The original study's figures, per-point input decks, raw energy and
 magnetization data, and fit scripts are not included in the repository.
@@ -438,9 +439,10 @@ $\delta$ for the susceptibility estimators. For the full-space uniform
 control, set `NODmax=4` and all four $h_i^x=-\delta h_u$, then compare
 with the rotation identity.
 
-This recipe was checked against the native input schema; it has not
-been executed with QS³-ED2 as part of this documentation change. The
-numbers above come from the independent dense reference. Native output
+This recipe is an exact fixture in the
+[native application comparison suite](native-application-reproduction.md).
+The numbers above come from the independent dense reference; native
+verification is recorded separately for each revision and compiler. Native output
 files append records, so use fresh directories as described in the
 [output guide](../user-guide/outputs.md).
 

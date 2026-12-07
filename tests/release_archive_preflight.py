@@ -23,7 +23,7 @@ GENERATED_TRACKED = set(GENERATED_DIST) | {
     "config.h", "config.log", "config.status", "stamp-h1",
     "script_cubic_sp_HB/functions.mod",
 }
-SOURCE_PREFIXES = ("docs/", "tests/", "examples/ref_data/", "input/")
+SOURCE_PREFIXES = ("docs/", "tests/", "scripts/evidence/", "examples/ref_data/", "input/")
 
 
 def sha256(data):

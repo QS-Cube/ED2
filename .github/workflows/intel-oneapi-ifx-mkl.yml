@@ -171,6 +171,19 @@ jobs:
           python3 -B tests/audit_runtime_regression.py \
             --fc ifx --output "$RUNNER_TEMP/ifx-runtime"
 
+      - name: Reproduce published scientific application inputs with native ifx ED2
+        shell: bash
+        run: |
+          set -eo pipefail
+          source /opt/intel/oneapi/setvars.sh > /dev/null 2>&1
+          python3 -B tests/scientific_applications/capture_build.py \
+            --source-root "$PWD" --exe "$PWD/source/QS3ED2" \
+            --out "$RUNNER_TEMP/application-build.json"
+          python3 -B tests/scientific_applications/run_native.py \
+            --exe "$PWD/source/QS3ED2" --source-root "$PWD" \
+            --build-info "$RUNNER_TEMP/application-build.json" \
+            --out "$RUNNER_TEMP/scientific-applications"
+
       - name: Native complex ZHEEVR and typed BLAS/LAPACK contract
         shell: bash
         run: |
@@ -283,6 +296,7 @@ jobs:
             ${{ runner.temp }}/release-source-manifest.json
             ${{ runner.temp }}/ifx-physics-t*/**
             ${{ runner.temp }}/ifx-runtime/**
+            ${{ runner.temp }}/scientific-applications/**
             ${{ runner.temp }}/ifx-blas-output/**
             ${{ runner.temp }}/ifx-input-validation/**
             ${{ runner.temp }}/ifx-lanczos-shift/**

@@ -91,6 +91,15 @@ jobs:
           python3 -B tests/audit_runtime_regression.py \
             --fc gfortran-${{ matrix.gnu }} \
             --output "$RUNNER_TEMP/audit-runtime"
+      - name: Reproduce published scientific application inputs with native ED2
+        run: |
+          python3 -B tests/scientific_applications/capture_build.py \
+            --source-root "$PWD" --exe "$PWD/source/QS3ED2" \
+            --out "$RUNNER_TEMP/application-build.json"
+          python3 -B tests/scientific_applications/run_native.py \
+            --exe "$PWD/source/QS3ED2" --source-root "$PWD" \
+            --build-info "$RUNNER_TEMP/application-build.json" \
+            --out "$RUNNER_TEMP/scientific-applications"
       - name: Reject nonfinite scientific inputs and corrupt restarts
         run: |
           python3 -B tests/audit_input_validation.py \
@@ -161,6 +170,7 @@ jobs:
             ${{ runner.temp }}/csr-main-proof/*/csr_matvec_bits.txt
             ${{ runner.temp }}/audit-physics-t*/**
             ${{ runner.temp }}/audit-runtime/**
+            ${{ runner.temp }}/scientific-applications/**
             ${{ runner.temp }}/audit-input-validation/**
             ${{ runner.temp }}/audit-lanczos-shift/**
             tests/*.long.log

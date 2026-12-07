@@ -56,6 +56,7 @@ nav:
   - Scientific Applications:
       - Magnetization plateau in a mixed-spin chain: vp/mixed_spin_plateau.md
       - Symmetry-breaking response near saturation: vp/symmetry_breaking_response.md
+      - Reproduce the native application inputs: vp/native-application-reproduction.md
   - Performance:
       - Evaluation and reproducibility: vp/benchmark-methodology.md
       - Symmetry and basis construction: vp/basis-construction.md
@@ -63,6 +64,7 @@ nav:
       - OpenMP scaling: vp/openmp-scaling.md
       - Single-node capacity: vp/single-node-capacity.md
       - Recorded lex capacity results: vp/lex-capacity-results.md
+      - Rebuild figures from audited evidence: vp/reproducible-figures.md
       - Hamiltonian caching and wk_dim scaling (archived): vp/wk_dim_scaling.md
   - Theory / Algorithms:
       - Overview: theory/algorithms.md
@@ -73,6 +75,7 @@ nav:
   - Reference:
       - Citation & Versioning: reference/citation-versioning.md
       - Release qualification: reference/release-qualification.md
+      - Prepare a release candidate: reference/release-candidate-plan.md
       - Validated compiler backends: reference/backend-validation.md
   - Development notes:
       - Symmetry and basis construction:

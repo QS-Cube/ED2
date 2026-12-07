@@ -207,4 +207,10 @@ EXTRA_DIST = \
   examples/ref_data/triangular/output.dat \
   examples/ref_data/triangular/two_body_cf_xyz.dat \
   examples/ref_data/triangular/two_body_cf_z+-.dat \
-  input/input.dat
+  input/input.dat \
+  docs/vp/native-application-reproduction.md \
+  docs/vp/reproducible-figures.md \
+  docs/reference/release-candidate-plan.md \
+  scripts/evidence/build_figures.py \
+  scripts/evidence/normalize.py \
+  scripts/evidence/render.py

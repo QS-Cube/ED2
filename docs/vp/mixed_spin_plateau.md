@@ -437,8 +437,11 @@ selected sector. For a symmetry-disabled reference, set both `L1`
 and `L2` to 1, preserving the physical input. For the other rows of the
 table use new directories, set both occupation bounds to $n$, and
 regenerate the local caps as $\min(2S_i,n)$. The tables above follow
-from angular momentum addition; the input recipe is intended for
-native reproduction, not evidence that a new native execution was made.
+from angular momentum addition. The [native application comparison suite](native-application-reproduction.md)
+executes this exact recipe, compares the complete spectrum with an
+independent operator, and retains the input and output hashes. Native
+execution evidence belongs to the workflow artifact for a particular
+revision and compiler; it is separate from the analytic table above.
 
 ## Independent finite-size check
 
