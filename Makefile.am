@@ -57,6 +57,10 @@ EXTRA_DIST = \
   docs/reference/release-qualification.md \
   docs/requirements.txt \
   docs/theory/algorithms.md \
+  docs/theory/symmetry-adapted-basis.md \
+  docs/theory/hamiltonian-construction.md \
+  docs/theory/iterative-solvers.md \
+  docs/theory/numerical-reproducibility.md \
   docs/user-guide/input-format.md \
   docs/user-guide/outputs.md \
   docs/user-guide/performance-and-memory.md \
@@ -64,6 +68,14 @@ EXTRA_DIST = \
   docs/vp/mixed_spin_chain.svg \
   docs/vp/mixed_spin_plateau.md \
   docs/vp/symmetry_breaking_response.md \
+  docs/vp/benchmark-methodology.md \
+  docs/vp/basis-construction.md \
+  docs/vp/hamiltonian-caching.md \
+  docs/vp/openmp-scaling.md \
+  docs/vp/single-node-capacity.md \
+  docs/vp/data/capacity-node384-20261207.json \
+  docs/vp/lex-capacity-results.md \
+  docs/vp/data/lex-capacity-node384-20261207.json \
   docs/vp/wk_dim_scaling.md \
   docs/vp/wk_dim_scaling.png \
   docs/vp/wk_dim_scaling.svg \

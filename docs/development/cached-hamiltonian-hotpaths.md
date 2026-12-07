@@ -59,9 +59,13 @@ A thread-private table of integer site occupations was also prototyped
 to replace repeated `COUNT` scans during row construction. It passed
 old/new ordered-CSR and H*x comparisons, but local construction timings
 did not establish a consistent benefit across the tested sizes and
-thread counts. That prototype is not part of the accepted source change.
-In particular, the accepted change adds no occupation-table allocation
-or new construction-memory requirement.
+thread counts. That prototype was not part of the accepted empty-loop source change.
+In particular, that change added no occupation-table allocation or
+new construction-memory requirement. The later capacity-enabled
+development source independently includes a default-on bounded integer
+occupation lookup with a counting fallback. See
+[single-node capacity](near-int32-capacity.md) for its control and
+scratch limits; this is a separate optimization and evidence scope.
 
 ## Performance evidence boundary
 

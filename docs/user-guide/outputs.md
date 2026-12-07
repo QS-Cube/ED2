@@ -3,8 +3,10 @@
 ED2 writes energies and observables as text, and optional wavefunctions as
 **Fortran unformatted binary**. Output names and column order matter when
 processing the results. The writers are defined in
-[`input_param.f90`](https://github.com/QS-Cube/ED2/blob/main/source/input_param.f90)
-and [`get_expectation_values.f90`](https://github.com/QS-Cube/ED2/blob/main/source/get_expectation_values.f90).
+[`input_param.f90`](https://github.com/ueda1984/ED2/blob/e50f13767778321644d02a63782eb6d5d1ab4ed5/source/input_param.f90)
+and [`get_expectation_values.f90`](https://github.com/ueda1984/ED2/blob/e50f13767778321644d02a63782eb6d5d1ab4ed5/source/get_expectation_values.f90)
+at the capacity-enabled fork revision documented here. Check the exact source
+revision when using an older release or the upstream distribution.
 
 ## Files and repeated runs
 
@@ -40,9 +42,13 @@ flag; wavefunction output is controlled by `wr_wf`.
 
 `ALG=1` writes one energy, `ALG=2` writes `NOE`, and `ALG=3` writes the full
 spectrum of the **selected projected space**. Energies within each successful
-run are in ascending order. The first value is the ground state of that space;
-it is the full-system ground state only if the chosen space contains it.
-Compare other symmetry sectors when a global ground state is required.
+run are in ascending order. The first value is the lowest reported
+eigenvalue or Ritz estimate in that space. For iterative solvers, establish
+convergence and inspect the residual before interpreting it as the sector
+ground-state energy; a small residual alone establishes proximity to an
+eigenvalue, not that it is the lowest one. A sector ground state is the
+full-system ground state only if the chosen space contains it. Compare other
+symmetry sectors when a global ground state is required.
 
 ## Local magnetization
 
@@ -116,21 +122,44 @@ check that those symmetries are valid.
 ## Saved wavefunctions and restart
 
 With `wr_wf=1`, files are named `wf1.bin`, `wf2.bin`, and so on, under
-`FILE_wf`. Each current file contains six Fortran sequential unformatted
-basis-metadata records followed by the complex vector record. The metadata
-binds the vector to its representative convention, dimensions, sector, local
-spins/caps, generators, representative labels, and normalization factors.
-The files are **not** text `eigenvec_*.dat` files and do not contain a complete
-Hamiltonian description. `energy.dat` is a separate text table with state
-indices and energies.
+`FILE_wf`. A separate `basis.bin` contains basis metadata, and
+`energy.dat` is a separate text table with state indices and energies.
+Keep all files from the same calculation together. Each newly written
+vector embeds its own basis metadata (convention, dimensions, sector,
+spins/caps, generators, representative labels and normalization factors).
+Neither the vector nor the sidecar describes the complete Hamiltonian.
 
-New files use the `ED2_WAVEFUNCTION_BASIS_V2` tag and 64-bit representative
-labels. The reader also accepts V1 files with 32-bit labels after checking
-the saved basis against the current one. Untagged historical vector files
-remain usable only with the colex convention; lex restarts require embedded
-metadata. Older executables cannot read V2 files. Keep the original files
-when moving between versions. See the
-[format layout](../development/integer-kinds.md#checkpoint-compatibility).
+In development builds containing the single-node capacity update, the
+writer is selected by `ED2_CHECKPOINT_FORMAT`:
+
+| Writer setting | Format |
+| --- | --- |
+| `auto` (default) | V2 for reduced dimension up to 65,536; V3 above 65,536 |
+| `v2` | Six metadata records followed by one complex vector record |
+| `v3` | Bounded representative and coefficient chunks with a completion record in each vector file |
+
+V2 and V3 store 64-bit representative labels; the reduced dimension and
+site indices retain their 32-bit representation. V3 checks chunk order,
+record framing, completeness and finite values; it avoids allocating a
+full duplicate rank/normalization array on the verification path.
+It is an I/O-memory improvement, not compression. One new vector file
+contains approximately `32*D` payload bytes (basis and coefficients),
+and the sidecar adds approximately `16*D` bytes, excluding the other
+metadata and native record framing.
+
+The reader detects the format in each vector file independently of the
+writer option. It also accepts matching tagged V1 files with 32-bit
+labels and historical untagged vectors in the colex convention. The
+latter have weaker provenance; do not infer model or basis identity
+from the length alone. Lex restarts require matching metadata embedded
+in each vector file. Older executables cannot read newer formats they
+do not implement. Do not force V2 merely to avoid a compatibility
+diagnostic: for large files it can require substantial extra memory.
+Check the executable revision and retain the original checkpoint.
+See [format layout and compatibility](../development/integer-kinds.md#checkpoint-compatibility)
+and [single-node capacity](../development/near-int32-capacity.md).
+These options are in the development capacity update; check the release
+or upstream revision before relying on them.
 
 The vector components use ED2's ordered **symmetry-adapted representative
 basis** when spatial symmetries are enabled. They are not directly amplitudes
@@ -188,3 +217,99 @@ with dense diagonalization, and allow for arbitrary phases or rotations
 inside a degenerate eigenspace. Preserve the source commit, compiler flags,
 BLAS/LAPACK versions, thread counts, full input deck, and result files alongside
 the scientific analysis.
+
+## Reading a calculation log
+
+Read the log in execution order, and identify the last completed phase.
+The following markers are used by current development builds; some are
+specific to an enabled option. An absent optional marker is not by
+itself an error, but verify that a requested option was actually used.
+
+| Log marker | Meaning |
+| --- | --- |
+| `THS =` | Raw retained product-space dimension, before spatial projection (64-bit count) |
+| `THS(k) =` | Reduced basis dimension used by the eigensolver |
+| `ED2_BASIS_CONVENTION` | Coordinate convention, colex-v1 or lex-v1 |
+| `ED2_LEX_CERTIFICATE` | Lex group/character certificate or explicit failure; not a physical symmetry test |
+| `ED2_LEX_SETUP_SECONDS` | Group preparation time in lex mode |
+| `ED2_LEX_CANDIDATES` | Anchored candidate count; not the final reduced dimension |
+| `ED2_BASIS_BUILD` | Selected retained or two-pass basis construction in the capacity-enabled build |
+| `Current MNTE`, `Optimal MNTE` | Selected row-capacity setting and sizing hint from generated cached rows; the latter is conservative and not a proof for other inputs |
+| `Hamiltonian action: csr-complex cache entries=` | Ordered record count and CSR-array payload; duplicates and stored zeros count |
+| `ED2_CSR_DIRECT_ROWS_GENERATED` | Number of physical row generations during direct cache construction, not H*x calls |
+| `ED2_CSR_DIRECT_SPOOL_BYTES` | Temporary stream payload in direct mode |
+| `peak_cache_payload_upper_bytes=` | Main simultaneous cache-array payload bound, not process peak RSS |
+| `itr, ene, conv:` / `tritr, ene(NOK), max_conv, flag:` | Iterative solver energy-change progress |
+| `Residual norm` | Explicit final eigensolver residual, if a fresh iterative solve reaches this diagnostic |
+| `ED2_WAVEFUNCTION_BASIS verified` | Tagged basis metadata matched the current basis; not a proof of Hamiltonian identity or eigenpair accuracy |
+
+A fixed occupation count with physically conserved magnetization
+specifies an invariant sector. Otherwise, the raw space itself may
+already be truncated. A small reduced dimension is not proof that
+the requested spatial symmetries are valid. A completed solver in
+one sector does not determine the global ground state across sectors.
+
+The printed `total lanczos step` is a solver-specific counter, not
+a measured count of all Hamiltonian applications. Cache construction,
+solver iterations, final diagnostics and observable evaluation are
+different work. When benchmarking, retain the actual action count
+if instrumented, the complete phase timings, source revision,
+thread placement and memory measurement definition. Do not treat
+a cache payload marker as scheduler memory usage.
+
+## Troubleshooting by symptom
+
+| Symptom or diagnostic | First checks and corrective action |
+| --- | --- |
+| Input file cannot be opened | Run from the intended directory. Check paths, case, list counts, the 100-character input string limit and existing output directories with trailing slashes. |
+| `Occupation bounds define an empty raw space` | Check the total occupation interval against local caps; verify each cap and spin. |
+| `THS = 0: the requested symmetry sector is empty` | The projected sector has no retained states. Check character labels and valid state stabilizers. Do not force a nonempty sector by weakening the physics. |
+| `Requested lex representative convention could not be certified` | Read the preceding certificate reason. Check permutations, declared periods, local caps, characters and group resource limits. Explicit lex selection does not silently fall back. |
+| `Basis counting table exceeds the int64 range` | The counting recurrence exceeds the supported raw-count range. A smaller projected dimension alone does not fix this. Use a physically justified space or a different implementation. |
+| `outside the nonnegative 32-bit index range of this LP64 build` | Read the preceding context to identify which index or count is too large. A 64-bit raw rank or CSR offset does not remove reduced-index or LP64 limits. Do not compile with a blanket default-integer-8 option. |
+| `MNTE is too small!!` | Increase the explicit row capacity or select automatic capacity. With automatic capacity, investigate an unexpected guard failure rather than suppress it. |
+| `requires fully cached matrix` | For a CSR path, set `wk_dim=-1` (or ensure it covers every reduced row) and verify memory. For partial caching disable full-cache-only CSR options. |
+| `ED2_CSR_DIRECT_BUILD requires ...` | Check both complex CSR and padded-release prerequisites; direct mode also requires a full cache. |
+| `modeled array payload ... exceeds ED2_MEMORY_LIMIT_BYTES=` | The development memory guard refused a modeled allocation. Review the phase budget and available RAM; do not simply remove the guard. |
+| `allocation failed`, OOM kill or job termination | Check the scheduler and process logs, actual RAM/cgroup limit, phase, solver vectors, cache construction and scratch filesystem. A job killed by the OS may not print a Fortran error. |
+| `Lanczos iteration limit reached before convergence` | Review the energy-change history, target accuracy and available iteration budget. Increase iterations only if justified. |
+| `Lanczos numerical near-breakdown cannot certify an invariant subspace` | Check avoidable constant energy offsets and model scales. Use an independent solver or dense reference when feasible. Do not accept the failed result. |
+| `TRLan Krylov breakdown` | The continuation direction is numerically unresolved. Check subspace size and degeneracy; use dense diagonalization if feasible. More restart cycles do not supply missing independent starting directions. |
+| `TRLan restart limit reached before convergence` | Check retained-state energy changes, residuals from successful comparison runs, effective NOM/NOK, and available memory before increasing the limits. |
+| `Wavefunction representative convention does not match` or another basis mismatch | Recreate the original basis/sector and representative convention from the saved input; otherwise compute a fresh vector or use a verified coordinate transformation. Do not edit the metadata to bypass the check. |
+| V3 framing, chunk order or completion-marker error | Preserve the original files. Check transfer integrity, native byte/record format, writer/reader revisions and job completion; regenerate a damaged checkpoint. |
+| Correct exit status but unexpected physics | Check the model, signs, occupation truncation, spatial symmetries, residual and independent small-system reference before treating it as a valid result. |
+
+The capacity-enabled development source provides
+`ED2_MEMORY_LIMIT_BYTES` for modeled array payloads and
+`ED2_BASIS_BUILD=two_pass` for lower basis-construction memory.
+Neither guarantees a complete allocation or bounds every runtime
+allocation. See [capacity planning and qualification](../development/near-int32-capacity.md)
+and the [performance and memory guide](performance-and-memory.md).
+For older executable revisions, consult their supported controls.
+
+## A minimal run acceptance checklist
+
+- Check exit status, both stdout and stderr, the expected completed
+  phases and all requested output files. Do not rely on a separator
+  line as a success marker.
+- Check the raw and reduced dimensions against the intended space,
+  actual solver and cache options, and absence of unexpected warnings
+  or rejection diagnostics.
+- Require finite energies, the expected row/state counts, and
+  residuals and normalization consistent with the scientific target.
+  For a fresh iterative run inspect every reported residual; a
+  checkpoint-only read does not repeat those solver checks.
+- Check observables against the model's exact identities when
+  applicable and compare a suitable independent reference. Treat
+  degenerate states and truncation errors separately.
+- Archive the input files, environment, source and executable identity,
+  logs and results together. Use a clean output directory so stale
+  data from a failed run cannot be mistaken for new output.
+
+For large capacity qualification, the development test suite reports
+PASS, PARTIAL, INCOMPLETE and FAIL separately. In particular, a
+small shifted-offset test or a physically allocated synthetic CSR
+kernel does not establish that a spin-model eigensolve of that
+dimension completed. Consult the actual run's evidence and
+[release qualification](../reference/release-qualification.md).

@@ -83,28 +83,41 @@ Hamiltonian conserves it**. For example, `NODmin=NODmax` selects a fixed total
 terms that leave that sector, ED2 instead constructs the projected operator
 `P H P`. It is then a truncation, not a calculation of the full Hamiltonian.
 
-The basis counts and indices use default Fortran integers. Memory is not the
-only size limit: combinatorial counts can overflow. Do not infer 64-bit basis
-support from the wording of a runtime message.
+Raw basis counts and representative ranks use explicit signed 64-bit integers;
+reduced vector indices and the LP64 BLAS/LAPACK dimensions use signed 32-bit
+integers. CSR record offsets and terminal array extents use 64-bit arithmetic.
+The reduced dimension must therefore fit within `2,147,483,647`, even when
+the raw product-space count is larger. Required raw counts must also fit in
+signed 64-bit integers, and every simultaneously live allocation must fit the
+available memory. Use a 32-bit default `INTEGER` build: global `-i8` or
+`-fdefault-integer-8` is rejected, rather than extending the supported model.
+See [integer kinds and large basis labels](../development/integer-kinds.md)
+and [single-node capacity](../vp/single-node-capacity.md) for the distinct
+arithmetic, allocation and completed-calculation evidence.
 
 ### Spatial symmetries
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `L1..L6` | INTEGER | `1` | Orders of up to six site-permutation operations with compatible scalar characters; each order must be positive. |
+| `L1..L6` | INTEGER | `1` | Positive periods of up to six site-permutation operations with compatible scalar characters; each operation must close after its stated period. |
 | `M1..M6` | INTEGER | `0` | Sector labels, conventionally `0 <= M_m < L_m`. |
 | `FILE_S1..FILE_S6` | CHARACTER(100) | Empty | `NOS` records giving each site's image under the corresponding permutation. Only read when `L_m != 1`. |
 
 A translation by one site is the list `2,3,...,NOS,1`, written one integer
-per record. Each nontrivial list must be a permutation of `1..NOS` with the
-stated order. Its action must preserve the local spins, occupation caps, and
+per record. Each nontrivial list must be a permutation of `1..NOS` that closes
+after its stated period; that period need not be minimal. Its action must
+preserve the local spins, occupation caps, and
 **the entire Hamiltonian**, including oriented DM interactions and fields.
 ED2's ordered products must enumerate the generated finite group uniformly,
 and the requested scalar phases must obey the group's relations. Commuting
-operations with compatible labels are a sufficient case. Translation and
-reflection can also be combined in compatible zero/pi momentum sectors,
-including ex9; arbitrary noncommuting generators and multidimensional
-representations are not supported. See [Theory and algorithms](../theory/algorithms.md#spatial-symmetry-projection).
+operations with compatible labels are a sufficient case. Noncommuting finite
+groups are also supported when these word-coverage and one-dimensional
+character conditions hold. Translation and reflection in compatible zero/pi
+momentum sectors, including ex9, are examples. Selecting `ED2_REPRESENTATIVE=lex`
+requests an exact certificate for this group/character contract within its
+configured resource limits; the default `colex` route does not provide that
+certificate. Multidimensional irreducible representations are not implemented.
+See [Theory and algorithms](../theory/symmetry-adapted-basis.md#spatial-symmetry-projection).
 Defining `T_m` as the **active** action that moves each site's spin occupation
 to the site in its image list, the phase convention is
 
@@ -112,9 +125,12 @@ $$
 T_m |\Psi\rangle = e^{+2\pi i M_m/L_m}|\Psi\rangle.
 $$
 
-ED2 does not automatically prove these conditions. A calculation can terminate
-normally with an invalid symmetry input. An empty projected sector stops with
-`THS = 0.`. The input interface implements site permutations; it does not
+The lex certificate checks permutation validity, local-capacity preservation,
+period closure, scalar-character consistency and uniform word coverage. It
+does not prove that local spins or the full Hamiltonian are invariant. These
+physical conditions remain the user's responsibility in both conventions;
+normal termination alone does not establish them. An empty projected sector
+stops with a `THS = 0` diagnostic. The input interface implements site permutations; it does not
 provide a separate spin-inversion-parity selector or arbitrary multidimensional
 point-group representations.
 
@@ -259,6 +275,167 @@ when its Krylov subspace closes before the required workspace is filled. It
 terminates with a nonzero error status and `TRLan Krylov breakdown`, instead
 of producing invalid vectors. For small or highly degenerate spaces, use
 `ALG=3`. Do not copy large TRLan workspace values from another example.
+
+## Choosing settings for a calculation
+
+The following workflow is a starting point for selecting input parameters,
+not a set of universal defaults. Start from a complete working example and
+change only the relevant parameters. Set every NAMELIST value required
+by the selected calculation explicitly. Check the source revision of the
+executable before using development-only environment controls.
+
+### Choose the physical space first
+
+| Scientific objective | Occupation and symmetry choices |
+| --- | --- |
+| Ground state in a conserved magnetization sector | Set `NODmin=NODmax` to the desired lowering number; use only spatial symmetries of the complete Hamiltonian. |
+| Ground state without a conserved total magnetization | Use the full physical occupation window and local caps if feasible; otherwise treat the smaller window as a truncation. |
+| Magnetization curve in a conserving model | Compare the lowest energies across relevant magnetization sectors. A minimum in a single sector is not necessarily the global minimum. |
+| Response to a transverse or symmetry-breaking field | Recheck which symmetries survive the perturbation. Enlarge the occupation window and compare the response, not only the energy. |
+| Low-energy spectrum | Select the required symmetry sectors and a solver capable of returning enough states. Include all sectors needed for the physical question. |
+
+For the full physical occupation space, use local caps $c_i=2S_i$
+and `NODmin=0`, `NODmax=sum(c_i)`, with the actual integer sum
+substituted in the input file. This may be computationally infeasible.
+For a conserved lowering number, the magnetization is
+$\sum_i S_i-\mathtt{NODmin}$.
+The same fixed-number input is generally a truncation, not an invariant
+sector, when terms that change total lowering number are present.
+A spatial permutation must preserve the spin magnitudes and the
+complete Hamiltonian, not merely the underlying lattice. The input
+supports compatible one-dimensional characters; it does not resolve
+arbitrary multidimensional irreducible representations.
+
+Begin with identity spatial operations on a small instance when
+checking a new model. Compare the intended symmetry sectors against
+the unrestricted small-system result. Do not enable a translation or
+point operation solely to reduce memory. See the
+[lattice and model tips](../examples/optimization-tips.md) and
+[theory and algorithms](../theory/algorithms.md).
+
+### Choose a solver
+
+| Goal | Initial choice | Check before increasing the model size |
+| --- | --- | --- |
+| Small reference problem, complete spectrum or degenerate eigenspace | `ALG=3` | Dense matrix and eigenvector arrays both fit. |
+| One lowest eigenpair in a large sector | `ALG=1` | Direct residual and stability against stricter stopping settings. |
+| Several lowest eigenpairs | `ALG=2` | Effective Krylov dimension fits the sector and vector memory budget; check every reported residual. |
+
+Dense diagonalization in the same ED2 input space is a useful
+cross-solver reference; it does not independently validate the
+physical Hamiltonian. For a new model, also use the independent
+small-system physics checks described in
+[installation](../getting-started/installation.md).
+
+For a conventional Lanczos trial on a small nontrivial sector, the
+solver block below is an illustrative starting point, not an accuracy
+guarantee:
+
+```text
+&input_lancz
+  lnc_ene_conv=1.0d-12, minitr=5, maxitr=1000, itrint=5
+/
+```
+
+For several low-lying states, an illustrative thick-restart block is:
+
+```text
+&input_TRLan
+  NOE=2, NOK=4, NOM=20, maxitr=100,
+  lnc_ene_conv=1.0d-12, i_vec_min=1, i_vec_max=2
+/
+```
+
+Use the second example only if the reduced dimension is at least
+20 and the vector storage fits. In practice a small or degenerate
+invariant space can still cause Krylov breakdown; use the dense
+solver when feasible. Choose `NOE` for the physical question,
+`NOK` at least `NOE`, and `NOM` at least twice `NOK`.
+The code raises a smaller `NOM` automatically; budget the effective
+size. Reducing `NOE` alone does not reduce the allocated Krylov
+basis unless `NOK` or `NOM` changes as well.
+
+If convergence is inadequate, first examine the direct residual,
+the energy scale, and possible near-degeneracy. Compare repeated
+fresh solves or a small independent reference. Then consider a
+stricter energy-change tolerance, more iterations, or a larger
+Krylov space when memory permits. These adjustments are not guaranteed
+to cure an invalid model, a wrong symmetry, or an unresolved
+degenerate eigenspace.
+
+### Budget memory before choosing a cache
+
+The principal storage depends on the reduced dimension $D$,
+not simply the site count or raw dimension. In the development
+layout with complex double-precision vectors, int64 representative
+ranks and double-precision normalizations, useful lower-level
+payload calculations are:
+
+| Arrays | Principal bytes |
+| --- | ---: |
+| Resident representative ranks and normalizations | $16D$ |
+| Conventional Lanczos main vectors | $64D$ |
+| Thick-restart Lanczos main vectors | $16D(\mathtt{NOM}+1+\mathtt{NOK})$ |
+| Dense input and eigenvector matrices | $32D^2$ |
+| Padded cache of $D_c$ rows and capacity $W$ | $20WD_c$ |
+| Full CSR, $E$ retained ordered records | $8(D+1)+20E$ |
+
+These are individual array payloads for the stated layout,
+not complete memory bounds. Additional scalar/projected arrays,
+group and counting tables, basis-construction buffers, runtime
+workspaces and thread scratch can be substantial. The cache
+construction peak can exceed its final storage. A temporary
+scratch stream may also consume filesystem memory or disk capacity.
+
+For example, at $D=10^7$, conventional Lanczos main vectors
+require about 0.596 GiB and the resident basis pair about 0.149 GiB.
+With `NOM=20` and `NOK=4`, thick-restart main vectors alone
+require about 3.725 GiB. A fully cached CSR with an assumed
+20 retained records per row would require about 3.800 GiB
+for the stated int64-offset layout. These are arithmetic examples,
+not measured RSS or a particular model's record count.
+
+| Memory situation | Initial cache choice for iterative solvers |
+| --- | --- |
+| Small problem and ample memory | `wk_dim=-1, MNTE=-1`; begin with historical padded mode. |
+| Automatic padded capacity is excessive | Test the coefficient-certified capacity on a compatible executable. |
+| Final CSR fits, but simultaneous full padded and CSR arrays do not | Consider direct CSR construction, checking all prerequisites. |
+| Neither full cached layout fits | Set `wk_dim` to a smaller nonnegative value; disable full-cache-only CSR controls. |
+| Even basis and solver arrays do not fit | Caching changes alone cannot make the calculation feasible; reconsider a valid symmetry/sector, solver, or available hardware. |
+
+Use the detailed [performance and memory guide](performance-and-memory.md)
+for the exact environment settings, construction stages, and memory
+tradeoffs. Raw basis labels and CSR offsets can have different integer
+limits from reduced vector dimensions. Consult the executable's
+revision-specific capacity documentation rather than interpreting
+an integer limit as a feasible allocation.
+
+### Run a baseline and then qualify the production settings
+
+1. Generate the full input deck, spin and cap lists, interactions and
+   any permutation files. Check all signs, counts, and symmetries.
+2. Use a small independent reference or a previously validated model
+   before running the larger instance. Keep this reference separate
+   from production results.
+3. For a fresh solve set `re_wf=0`, and explicitly select `wr_wf`,
+   `cal_lm` and `cal_cf` according to the requested output. A checkpoint
+   read is not a fresh eigensolver benchmark.
+4. Choose the solver and memory representation using the estimated
+   reduced dimension and available resources. Start with a controlled
+   OpenMP team and a single BLAS thread when using a threaded ED2 build.
+5. Inspect the complete log, energy, residuals, dimension, and requested
+   observables. For `ALG=2`, check every reported state.
+6. Change one numerical or performance setting at a time on a
+   separate output directory. Retain both the baseline and the
+   candidate runs. If observables are temporarily disabled to isolate
+   solver time, label that measurement separately from the full
+   scientific workflow.
+
+The main program evaluates requested standard observables for the first
+supplied vector, not for all reported eigenvectors. Preserve a checkpoint
+if later analysis requires the state itself; check the basis convention
+and metadata compatibility before reading it. See [outputs](outputs.md)
+for file formats and restrictions.
 
 ## Reproducibility and troubleshooting
 

@@ -108,6 +108,11 @@ The campaign consequently reports setup, basis and optional cache/H*x stages
 separately. Completion of a basis stage establishes that basis calculation,
 not an unmeasured large eigensolve.
 
+The [completed PRESTO L16–32 campaign](../vp/lex-capacity-results.md)
+records basis and cached matrix-action results using these opt-in limits.
+Those measured cases do not extend the evidence to an eigensolver or to
+the theoretical int32 endpoint.
+
 ## Validation
 
 `tests/lex_limits_regression.py` compares default, explicit-default and raised

@@ -89,10 +89,16 @@ projected dimensions 4,299; 3,624; 2,884; and 3,252.
 These are **specific to the verified isotropic
 few-magnon setup**, not generic input/output
 guarantees for a field-anisotropic cubic example.
-Noncommuting point-group generators must be handled
-with an explicitly verified representation, not
-assumed to be available in the stable generic
-commuting-generator interface.
+The current certified lex option (`ED2_REPRESENTATIVE=lex`)
+also supports compatible noncommuting finite permutation groups with
+one-dimensional characters. Its certificate requires the supplied
+ordered words to cover the group with uniform multiplicity and their
+phases to define a consistent character. This does not implement
+multidimensional irreducible representations or establish that a
+permutation preserves the physical Hamiltonian. See the
+[certified lex interface](../development/certified-lex-basis.md)
+for the exact conditions and resource limits. The optional lex path
+and the default colex representative convention remain separate choices.
 
 The audited PRESTO coordinate-cache comparison was
 performed on a separate development stack,

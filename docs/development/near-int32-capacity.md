@@ -12,6 +12,23 @@ add MPI, change the reduced-basis convention, or assume translation symmetry.
 The applicable physical model, symmetry tables, raw-rank range, library
 interfaces and memory allocation still impose their own limits.
 
+!!! note "Archived endpoint execution with a larger memory budget"
+
+    The [single-node capacity results](../vp/single-node-capacity.md#recorded-node384-capacity-campaign)
+    document a completed native conventional-Lanczos solve at `D=INT32_MAX`
+    for the diagonal model `H=-S_1^z`, plus separate allocated synthetic
+    CSR endpoint tests. Its production sources match this capacity update;
+    the `node384` launcher and endpoint helper are archive-specific extensions.
+    The runner used a 320-GiB declared budget and a 239-GiB payload cap.
+    This result does not change the standard 64-GiB profile or qualify
+    interacting models, nontrivial symmetry, checkpoints or observables
+    at that dimension.
+
+The subsequent [configurable lex resource limits](https://github.com/ueda1984/ED2/blob/e50f13767778321644d02a63782eb6d5d1ab4ed5/docs/development/lex-resource-limits.md)
+update extends symmetry preparation controls and resident symmetry-memory
+accounting. The archived endpoint evidence remains tied to its original
+source revision.
+
 ## What a 64-GiB allocation can establish
 
 At dimension `2,147,483,647`, a representative-rank/normalization pair occupies
@@ -23,7 +40,7 @@ records, including duplicate targets and explicit zero coefficients. The
 32-bit reduced-index endpoint therefore cannot be exercised as a full
 physical eigensolve in the usual 64-GiB PRESTO allocation.
 
-There are three distinct kinds of evidence:
+There are four distinct kinds of evidence:
 
 | Check | Allocation | What it establishes |
 | --- | --- | --- |

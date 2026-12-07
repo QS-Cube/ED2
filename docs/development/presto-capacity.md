@@ -17,7 +17,7 @@ counts and record bounds.
 
 ## Reproduce the preflight
 
-From the repository root, with Python 3 and no additional packages:
+From the repository root, with Python 3.8 or newer and no additional packages:
 
 ```bash
 # Fast, explicit small-space correctness oracles only.
@@ -46,8 +46,9 @@ limit is satisfied. The reported checks distinguish:
 - the maximum coefficient required by the native fixed-sector counting table
   within int64;
 - reduced vector indices within int32;
-- the row-pointer array's `D+1` extent within int32, separately from its int64
-  stored offsets;
+- the row-pointer array's `D+1` extent within int32 as an auxiliary diagnostic;
+  the capacity-enabled native source computes this extent with int64, so
+  a false flag alone does not reject an otherwise supported reduced dimension;
 - terminal record offsets within int64;
 - upper cache payload, and upper cache-plus-staging payload, within the
   int64 byte-accounting range.

@@ -7,6 +7,10 @@ construction; a positive value caches up to that many rows. See
 [Hamiltonian caching, performance, and memory](../user-guide/performance-and-memory.md)
 for the current implementation and optional CSR controls.
 
+For a new timing study, follow the [performance evaluation and reproducibility](benchmark-methodology.md)
+protocol and the [current cache comparison design](hamiltonian-caching.md#regenerate-the-historical-wk_dim-study).
+The figure below is retained as an archived result.
+
 ## Model used in the archived figure
 
 The historical experiment uses the isotropic antiferromagnetic Heisenberg
