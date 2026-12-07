@@ -1,0 +1,89 @@
+{
+  "status": "PASS",
+  "job": "31789.jpmjpr1911",
+  "archive_sha256": "9b9fdab99f6b6f0553d6333d22b45ac01c09eb9dcc9134a25fef49acccf3aa16",
+  "source_commit": "138162edcf22b88eb997201a97bd1e86f2555327",
+  "source_archive_sha256": "b3885f77966fa76411ab37f5e64d32f9129e8d55b1a5eefbbb8ee9a2bc70e921",
+  "source_files": 397,
+  "trial_files": 510,
+  "executable_files": 2,
+  "build_modules": 7,
+  "n_trials": 30,
+  "n_blocks": 90,
+  "min_block_s": 0.3899106950266287,
+  "max_block_s": 0.5277029699645936,
+  "burnside_group_order": 8000,
+  "burnside_dimension": 23719,
+  "max_residual": 1.6389968747826426e-09,
+  "min_residual": 6.85223854022837e-10,
+  "energy_span": 4.547473508864641e-13,
+  "max_rayleigh_delta": 5.684341886080801e-13,
+  "max_hx_delta": 4.812091334529882e-13,
+  "max_uniform_error": 3.739231146937527e-13,
+  "max_norm_error": 2.220446049250313e-16,
+  "runner_sha256": "85ba7f1772b88c422f72603c7607d9ff99e6885ae179c6c3cf8dce4732ad3537",
+  "wrapper_sha256": "8df49d111e64c188dd3c11db4e9ea74f04a7194f373810bd13fbf44a345da994",
+  "math_library_sha256": {
+    "libopenblas.so.0": {
+      "path": "libopenblasp-r0.3.34.so",
+      "sha256": "f1424288e9ac125331102c0150b66fbd244560987779552e0e97d5cfd9de572b"
+    }
+  },
+  "host": "node02",
+  "compiler": "GNU Fortran (GCC) 8.5.0 20210514 (Red Hat 8.5.0-18)",
+  "scope": "Retained vectors and recorded residuals; no saved final eigenvectors or independent native rerun. Core timing is wrapper start through eigenvalue output, excludes independent validation and Hx timing. Peak RSS spans the entire child. Derived solve count k+(k-1)+2, not a counter. Three paired repetitions, observed ranges, no confidence intervals. trial_config status is pre-execution placeholder; final receipts govern.",
+  "schema": "ed2-wkdim-reviewed-evidence-v1",
+  "file_sha256": {
+    "data/wkdim-31789-trials.csv": "38e43208bda183f89d78aefdc281a6bf458ac1c35cff706afb326392788e0360",
+    "data/wkdim-31789-hx-blocks.csv": "f0e8194717f6e0386a07d40a3ca970572be2964a0848748274413925b78af562",
+    "data/wkdim-31789-summary.csv": "0979488c42d0e810bed2057ab9a1bc1b9c63456d88a99dcd12f692a703c3ad54",
+    "wkdim_31789_coverage.svg": "01f53752be505299ed5075fabe5aca4af7760a35c418477a17bda2f2a6b36446",
+    "wkdim_31789_full_cache.svg": "cba40cc4e49a768c545cc3109db82c4a4d1e40226b543cb5fe954f9eabb420d9"
+  },
+  "fixture": {
+    "length": 10,
+    "sites": 1000,
+    "spin": 0.5,
+    "spin_reversals": 3,
+    "J": 1,
+    "raw_dimension": 166167000,
+    "symmetry": "Gamma, trivial translations and coordinate reflections",
+    "representation": "lex",
+    "MNTE": 19,
+    "ALG": 1,
+    "minitr": 160,
+    "maxitr": 10000,
+    "itrint": 5,
+    "energy_tolerance": 1e-14,
+    "residual_tolerance": 1e-06,
+    "steps": 165,
+    "derived_solver_actions": 331,
+    "checkpoint": false,
+    "observables": false
+  },
+  "timing": {
+    "threads": 8,
+    "blas_threads": 1,
+    "thread_places": [
+      0,
+      12,
+      24,
+      36,
+      48,
+      60,
+      72,
+      84
+    ],
+    "cpu": "Intel Xeon Platinum 9242, 2 x 48 cores, 4 NUMA nodes",
+    "flags": "-O2 -fopenmp",
+    "seeds": [
+      202613,
+      202614,
+      202615
+    ],
+    "minimum_block_seconds": 0.2,
+    "blocks_per_trial": 3,
+    "independent_campaign_repetitions": 1
+  },
+  "csv_note": "CRLF converted to LF for repository storage; all field strings retained. SVG bytes identical to reviewed manuscript graphics."
+}
