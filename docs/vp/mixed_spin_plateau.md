@@ -1,5 +1,5 @@
 
-# Performance Study: Magnetization Plateau in a Mixed-Spin Chain
+# Magnetization Plateau in a Mixed-Spin Chain
 
 This page describes a calculation workflow using **site-dependent spin magnitudes** and **magnetization-sector constraints** through
 
