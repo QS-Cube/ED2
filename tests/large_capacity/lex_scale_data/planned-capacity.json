@@ -1,0 +1,186 @@
+[
+  {
+    "count": {
+      "length": 16,
+      "sites": 4096,
+      "full_oh_dimension": 63157,
+      "group_order": 196608,
+      "raw_dimension": 11444858880,
+      "burnside_sum": 12417171456
+    },
+    "plan": {
+      "max_words": 200000,
+      "max_stabilizer": 64,
+      "max_table_bytes": 268435456,
+      "basis_allowance_bytes": 549415760,
+      "hx_allowance_bytes": 597920344,
+      "solver_allowance_bytes": 578192132,
+      "cache_peak_allowance_bytes": 597920344,
+      "payload_cap_bytes": 256624295936,
+      "hx_fits": true,
+      "note": "Fixture-specific allowance, not an exact RSS prediction; native guards retained"
+    },
+    "free_boson_lower_bound_shifted": -13.417420937850185
+  },
+  {
+    "count": {
+      "length": 32,
+      "sites": 32768,
+      "full_oh_dimension": 3800113,
+      "group_order": 1572864,
+      "raw_dimension": 5863525154816,
+      "burnside_sum": 5977060933632
+    },
+    "plan": {
+      "max_words": 1572864,
+      "max_stabilizer": 64,
+      "max_table_bytes": 8791523328,
+      "basis_allowance_bytes": 9213035280,
+      "hx_allowance_bytes": 12131522072,
+      "solver_allowance_bytes": 10930915764,
+      "cache_peak_allowance_bytes": 12131522072,
+      "payload_cap_bytes": 256624295936,
+      "hx_fits": true,
+      "note": "Fixture-specific allowance, not an exact RSS prediction; native guards retained"
+    },
+    "free_boson_lower_bound_shifted": -13.481471695312884
+  },
+  {
+    "count": {
+      "length": 36,
+      "sites": 46656,
+      "full_oh_dimension": 7672204,
+      "group_order": 2239488,
+      "raw_dimension": 16925571069120,
+      "burnside_sum": 17181808791552
+    },
+    "plan": {
+      "max_words": 2239488,
+      "max_stabilizer": 64,
+      "max_table_bytes": 17672843776,
+      "basis_allowance_bytes": 18195417792,
+      "hx_allowance_bytes": 24087670472,
+      "solver_allowance_bytes": 21663483408,
+      "cache_peak_allowance_bytes": 24087670472,
+      "payload_cap_bytes": 256624295936,
+      "hx_fits": true,
+      "note": "Fixture-specific allowance, not an exact RSS prediction; native guards retained"
+    },
+    "free_boson_lower_bound_shifted": -13.500000000100004
+  },
+  {
+    "count": {
+      "length": 40,
+      "sites": 64000,
+      "full_oh_dimension": 14394479,
+      "group_order": 3072000,
+      "raw_dimension": 43688618688000,
+      "burnside_sum": 44219839488000
+    },
+    "plan": {
+      "max_words": 3072000,
+      "max_stabilizer": 64,
+      "max_table_bytes": 33097764864,
+      "basis_allowance_bytes": 33776735984,
+      "hx_allowance_bytes": 44831695864,
+      "solver_allowance_bytes": 40283269900,
+      "cache_peak_allowance_bytes": 44831695864,
+      "payload_cap_bytes": 256624295936,
+      "hx_fits": true,
+      "note": "Fixture-specific allowance, not an exact RSS prediction; native guards retained"
+    },
+    "free_boson_lower_bound_shifted": -13.4872987554147
+  },
+  {
+    "count": {
+      "length": 44,
+      "sites": 85184,
+      "full_oh_dimension": 25446074,
+      "group_order": 4088832,
+      "raw_dimension": 103016678456384,
+      "burnside_sum": 104044721645568
+    },
+    "plan": {
+      "max_words": 4088832,
+      "max_stabilizer": 64,
+      "max_table_bytes": 58467214848,
+      "basis_allowance_bytes": 59382665632,
+      "hx_allowance_bytes": 78925250472,
+      "solver_allowance_bytes": 70884520488,
+      "cache_peak_allowance_bytes": 78925250472,
+      "payload_cap_bytes": 256624295936,
+      "hx_fits": true,
+      "note": "Fixture-specific allowance, not an exact RSS prediction; native guards retained"
+    },
+    "free_boson_lower_bound_shifted": -13.490089943839246
+  },
+  {
+    "count": {
+      "length": 48,
+      "sites": 110592,
+      "full_oh_dimension": 42820213,
+      "group_order": 5308416,
+      "raw_dimension": 225428128174080,
+      "burnside_sum": 227307503812608
+    },
+    "plan": {
+      "max_words": 5308416,
+      "max_stabilizer": 64,
+      "max_table_bytes": 98365702144,
+      "basis_allowance_bytes": 99630688080,
+      "hx_allowance_bytes": 132516611672,
+      "solver_allowance_bytes": 118985653764,
+      "cache_peak_allowance_bytes": 132516611672,
+      "payload_cap_bytes": 256624295936,
+      "hx_fits": true,
+      "note": "Fixture-specific allowance, not an exact RSS prediction; native guards retained"
+    },
+    "free_boson_lower_bound_shifted": -13.500000000100004
+  },
+  {
+    "count": {
+      "length": 50,
+      "sites": 125000,
+      "full_oh_dimension": 54667939,
+      "group_order": 6000000,
+      "raw_dimension": 325513020875000,
+      "burnside_sum": 328007634000000
+    },
+    "plan": {
+      "max_words": 6000000,
+      "max_stabilizer": 64,
+      "max_table_bytes": 125580108864,
+      "basis_allowance_bytes": 127075231344,
+      "hx_allowance_bytes": 169060208504,
+      "solver_allowance_bytes": 151785369180,
+      "cache_peak_allowance_bytes": 169060208504,
+      "payload_cap_bytes": 256624295936,
+      "hx_fits": true,
+      "note": "Fixture-specific allowance, not an exact RSS prediction; native guards retained"
+    },
+    "free_boson_lower_bound_shifted": -13.4922986446692
+  },
+  {
+    "count": {
+      "length": 52,
+      "sites": 140608,
+      "full_oh_dimension": 69131728,
+      "group_order": 6749184,
+      "raw_dimension": 463307762014656,
+      "burnside_sum": 466582752509952
+    },
+    "plan": {
+      "max_words": 6749184,
+      "max_stabilizer": 64,
+      "max_table_bytes": 158809041408,
+      "basis_allowance_bytes": 160579536640,
+      "hx_allowance_bytes": 213672703752,
+      "solver_allowance_bytes": 191827307104,
+      "cache_peak_allowance_bytes": 213672703752,
+      "payload_cap_bytes": 256624295936,
+      "hx_fits": true,
+      "note": "Fixture-specific allowance, not an exact RSS prediction; native guards retained"
+    },
+    "free_boson_lower_bound_shifted": -13.492533272556082
+  }
+]

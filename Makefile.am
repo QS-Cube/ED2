@@ -27,6 +27,7 @@ EXTRA_DIST = \
   docs/development/exact-lex-setup-v5.md \
   docs/development/lex-resource-limits.md \
   docs/development/lex-capacity-presto.md \
+  docs/development/lex-scaleup-reproduction.md \
   docs/development/coefficient-certified-cache-cap-main.md \
   docs/development/csr-release-padded-main.md \
   docs/development/direct-complex-csr-two-pass.md \
@@ -76,6 +77,8 @@ EXTRA_DIST = \
   docs/vp/data/capacity-node384-20261207.json \
   docs/vp/lex-capacity-results.md \
   docs/vp/data/lex-capacity-node384-20261207.json \
+  docs/vp/lex-scaleup-results.md \
+  docs/vp/data/lex-scaleup-node384-20261207.json \
   docs/vp/wk_dim_scaling.md \
   docs/vp/wk_dim_scaling.png \
   docs/vp/wk_dim_scaling.svg \

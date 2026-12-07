@@ -151,6 +151,19 @@ jobs:
             --fc ifx --flags="-O2 -qopenmp -fp-model precise -check all -traceback -qmkl=sequential" \
             --libs="" --out "$RUNNER_TEMP/ifx-lex-memory"
           python3 -B tests/large_capacity/lex_capacity_test.py
+          python3 -B tests/large_capacity/lex_scale_test.py
+      - name: Frozen scaleup driver with dense oracle and returned-vector residual
+        shell: bash
+        env:
+          ED2_FC: ifx
+          ED2_FCFLAGS: '-O2 -qopenmp -fp-model precise -qmkl=sequential'
+          ED2_LIBS: ''
+        run: |
+          set -eo pipefail
+          source /opt/intel/oneapi/setvars.sh > /dev/null 2>&1
+          python3 -B tests/large_capacity/lex_scale.py \
+            --profile smoke --out "$RUNNER_TEMP/ifx-lex-scale-smoke" \
+            --memory-gib 2 --cpu-limit 2 --budget-seconds 600
       - name: Independent physical operators vs NumPy (OpenMP 1 and 4)
         shell: bash
         run: |
@@ -283,6 +296,7 @@ jobs:
             ${{ runner.temp }}/ifx-lex-limits/audit.json
             ${{ runner.temp }}/ifx-lex-limits/source_snapshot/
             ${{ runner.temp }}/ifx-lex-memory/**
+            ${{ runner.temp }}/ifx-lex-scale-smoke.tar.gz
             ${{ runner.temp }}/ifx-capacity-basis/audit.json
             ${{ runner.temp }}/ifx-capacity-checkpoint/**
             ${{ runner.temp }}/ifx-capacity-solver/**

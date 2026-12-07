@@ -1,0 +1,259 @@
+{
+  "archive_sha256": "cf784210592db78bdb20f44a1ae11a4556f5674f794f9d2477402defc95dc3ea",
+  "build": {
+    "binary_sha256": {
+      "blas": "d3de74a2bc54409a1a1cd33be6b825f102f1e056d804b97907b0b8f3ef45dbe8",
+      "large": "7b5662fd0201d957d266596d7920a1903c2c7f6bbca09e1ccc27a5af6ca25b5d",
+      "small": "8c0851bcfee43271b0c7fe7d5dcf2c75b2bffa092f057b6de7b7b1f4712e5644"
+    },
+    "commands": [
+      [
+        "gfortran",
+        "-O2",
+        "-fopenmp",
+        "-c",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/source_snapshot/source/ed2_kinds.f90",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/source_snapshot/source/blas_lapack_interfaces.f90",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/source_snapshot/source/input_param.f90",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/source_snapshot/source/lex_symmetry.f90",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/source_snapshot/source/state_lists.f90",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/source_snapshot/source/ham2vec.f90",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/source_snapshot/source/lanczos.f90",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/source_snapshot/source/eigen_solver.f90"
+      ],
+      [
+        "gfortran",
+        "-O2",
+        "-fopenmp",
+        "-I",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/build",
+        "-o",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/build/lex_large",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/build/ed2_kinds.o",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/build/blas_lapack_interfaces.o",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/build/input_param.o",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/build/lex_symmetry.o",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/build/state_lists.o",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/build/ham2vec.o",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/build/lanczos.o",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/build/eigen_solver.o",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/source_snapshot/tests/large_capacity/lex_capacity_driver.f90",
+        "-L/home/h_ueda/ED2_XDiag_benchmark_20261120/ed2_latest_main_presto_20261120/blas_private/lib",
+        "-Wl,-rpath,/home/h_ueda/ED2_XDiag_benchmark_20261120/ed2_latest_main_presto_20261120/blas_private/lib",
+        "-llapack",
+        "-lblas"
+      ],
+      [
+        "gfortran",
+        "-O2",
+        "-fopenmp",
+        "-I",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/build",
+        "-o",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/build/lex_small",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/build/ed2_kinds.o",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/build/blas_lapack_interfaces.o",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/build/input_param.o",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/build/lex_symmetry.o",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/build/state_lists.o",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/build/ham2vec.o",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/build/lanczos.o",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/build/eigen_solver.o",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/source_snapshot/tests/lex_basis/basis_driver.f90",
+        "-L/home/h_ueda/ED2_XDiag_benchmark_20261120/ed2_latest_main_presto_20261120/blas_private/lib",
+        "-Wl,-rpath,/home/h_ueda/ED2_XDiag_benchmark_20261120/ed2_latest_main_presto_20261120/blas_private/lib",
+        "-llapack",
+        "-lblas"
+      ],
+      [
+        "gfortran",
+        "-O2",
+        "-fopenmp",
+        "-I",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/build",
+        "-o",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/build/lex_blas",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/build/ed2_kinds.o",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/build/blas_lapack_interfaces.o",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/build/input_param.o",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/build/lex_symmetry.o",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/build/state_lists.o",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/build/ham2vec.o",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/build/lanczos.o",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/build/eigen_solver.o",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/source_snapshot/tests/cpc_blas_lapack_contract_driver.f90",
+        "-L/home/h_ueda/ED2_XDiag_benchmark_20261120/ed2_latest_main_presto_20261120/blas_private/lib",
+        "-Wl,-rpath,/home/h_ueda/ED2_XDiag_benchmark_20261120/ed2_latest_main_presto_20261120/blas_private/lib",
+        "-llapack",
+        "-lblas"
+      ]
+    ],
+    "compiler": {
+      "command": [
+        "gfortran",
+        "--version"
+      ],
+      "output": "GNU Fortran (GCC) 8.5.0 20210514 (Red Hat 8.5.0-18)\nCopyright (C) 2018 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.\n\n",
+      "returncode": 0
+    },
+    "git_head": {
+      "command": [
+        "git",
+        "rev-parse",
+        "HEAD"
+      ],
+      "output": "fatal: not a git repository (or any parent up to mount point /)\nStopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).\n",
+      "returncode": 128
+    },
+    "git_status": {
+      "command": [
+        "git",
+        "status",
+        "--porcelain"
+      ],
+      "output": "fatal: not a git repository (or any parent up to mount point /)\nStopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).\n",
+      "returncode": 128
+    },
+    "ldd": {
+      "command": [
+        "ldd",
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/build/lex_large"
+      ],
+      "output": "\tlinux-vdso.so.1 (0x00007ffefe9a8000)\n\tlibopenblas.so.0 => /home/h_ueda/ED2_XDiag_benchmark_20261120/ed2_latest_main_presto_20261120/blas_private/lib/libopenblas.so.0 (0x0000151261e5f000)\n\tlibgfortran.so.5 => /home/h_ueda/ED2_XDiag_benchmark_20261120/ed2_latest_main_presto_20261120/blas_private/lib/libgfortran.so.5 (0x0000151261afd000)\n\tlibm.so.6 => /lib64/libm.so.6 (0x000015126177b000)\n\tlibgomp.so.1 => /home/h_ueda/ED2_XDiag_benchmark_20261120/ed2_latest_main_presto_20261120/blas_private/lib/libgomp.so.1 (0x0000151264688000)\n\tlibgcc_s.so.1 => /home/h_ueda/ED2_XDiag_benchmark_20261120/ed2_latest_main_presto_20261120/blas_private/lib/libgcc_s.so.1 (0x0000151264658000)\n\tlibquadmath.so.0 => /home/h_ueda/ED2_XDiag_benchmark_20261120/ed2_latest_main_presto_20261120/blas_private/lib/libquadmath.so.0 (0x000015126460f000)\n\tlibpthread.so.0 => /lib64/libpthread.so.0 (0x000015126155b000)\n\tlibc.so.6 => /lib64/libc.so.6 (0x0000151261196000)\n\t/lib64/ld-linux-x86-64.so.2 (0x00001512644c6000)\n\tlibdl.so.2 => /lib64/libdl.so.2 (0x0000151260f92000)\n",
+      "returncode": 0
+    },
+    "source_sha256": {
+      "source/blas_lapack_interfaces.f90": "ff77ce20c7c4fa671cc59b08bc3d78fbe310f4de2ace72886563f9433643247c",
+      "source/ed2_kinds.f90": "43f782f2d999272f0d0b518e8f319d38615b2c976d5cf6f08e37658bb0cdb230",
+      "source/eigen_solver.f90": "91c8009c54aecc9eec26b8c567c36968a39f2dc87a7b249d4c7e3158fd26664d",
+      "source/ham2vec.f90": "dbb17b65cd20c1a45022f318ae41323992c1121c6dc904a51305c46da6eda526",
+      "source/input_param.f90": "bb0fe12c9b5bdc0e63c607c217da1a3ec622c3af3caaca2fe310b47ed543749d",
+      "source/lanczos.f90": "44f267182c8af06fec7ed5b50afc4debd31730762efa7978c9e578523a1c5ec7",
+      "source/lex_symmetry.f90": "773fa3b142722ffaca7826f3ccb85baa8272b124986d146c679c7014361b96fe",
+      "source/state_lists.f90": "fcf43df106639e6238784bd8c26be3e115bb71c22b976292a6e3696a34dc37f2",
+      "tests/cpc_blas_lapack_contract_driver.f90": "198163bd54b7150553602d6f4adcd37335e6c9fc54f1363a8e2de18e872c5e9d",
+      "tests/large_capacity/capacity_pbs.py": "4d95e99441f46d3775d1c2ffa78c7cb2be28354416374f02561dcf31078e66bd",
+      "tests/large_capacity/capacity_plan.py": "2cb5e27349da25db9ef8d7a5faf13426ed3166ad435b68091b3ea76fed944214",
+      "tests/large_capacity/capacity_run.py": "91cb138c54a696c15a4170ee338dd636f325bba31e48b91165c8e8b978e4911f",
+      "tests/large_capacity/lex_capacity.pbs": "f328a4196c5d1d3185335e83045a2ad802551d2c9bb7b2ac7fb0a8b2eef179f6",
+      "tests/large_capacity/lex_capacity.py": "a4b753ea2b17afee6176dc743d047e8f9e940eccc2337a7823cc5f9818093844",
+      "tests/large_capacity/lex_capacity_driver.f90": "2bc7f8b9615c1a73821e172f2ecf8a6db038ee9970c64a00d02b0603443c328f",
+      "tests/large_capacity/lex_capacity_pbs.py": "6547f0fe715918e9cdacadee6149ba2e460775fc666be0ddfe8a453a795a6a1d",
+      "tests/large_capacity/lex_capacity_status.sh": "cf3c5491b7570904720c166cb46bf4f9fb783450cfc74ddf83b4839a95e7af9f",
+      "tests/large_capacity/lex_capacity_submit.sh": "8faef9bdebbb0fffcdd3c143800434a20f0fbbc4c43ae36f5a7e1fdc01a823bd",
+      "tests/large_capacity/lex_capacity_test.py": "9ca8e4eb840a8f297bbeed3387ca35c1fab7215f92acdddec734be45ad519735",
+      "tests/large_capacity/preflight.py": "1f0c9baf254259e2d3c526c44cd8b62424e731d106967d96566b59faa5222c09",
+      "tests/large_capacity/run_csr_compare.py": "4cb4f2bb012aa88a16608824e583adf32c3a984ab3ff683f7448146be918f37e",
+      "tests/lex_basis/basis_driver.f90": "8e5446d3faad8977b5a29ed4bec1e97b148fdf291803b0361c7eff8e8254958e",
+      "tests/lex_basis/validate_v4.py": "2ade1d4d95607ceb3d8816070da9a443183a9dd08fe5a23f2e9d5b10e60e799a"
+    }
+  },
+  "jobid": "31700.jpmjpr1911",
+  "rows": {
+    "16": {
+      "analytic_relative_residual": 1.07824976320233e-15,
+      "basis_enumeration_seconds": 0.0453084649693094,
+      "basis_seconds": 0.2643783079693094,
+      "cache_seconds": 0.10819649102631956,
+      "case": "L16-m3-hx",
+      "command": [
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/build/lex_large",
+        "hx"
+      ],
+      "dimension": 63157,
+      "driver_seconds": 0.9726986089954153,
+      "hx_all_blocks_ge_0p2s": false,
+      "hx_blocks": [
+        {
+          "block": 1,
+          "repetitions": 3916,
+          "seconds": 0.18898229603655636
+        },
+        {
+          "block": 2,
+          "repetitions": 3916,
+          "seconds": 0.18836780393030494
+        },
+        {
+          "block": 3,
+          "repetitions": 3916,
+          "seconds": 0.18768769805319607
+        }
+      ],
+      "hx_seconds": 4.8102094977095234e-05,
+      "length": 16,
+      "log": "stdout.log",
+      "peak_rss_kib": 202560,
+      "peak_table_bytes": 137103280,
+      "proof_sha256": {
+        "basis.bin": "3736207c026526d151605b0e43637e595a4bdc1a6c135a58214f90ccca969832",
+        "hx.bin": "12b51be5611234b342528a1db762fa4430b2f53b565b4a44f1ea20dbc949d07f"
+      },
+      "raw_dimension": 11444858880,
+      "records": 1199261,
+      "returncode": 0,
+      "rss_note": "Linux child wait4 ru_maxrss; deadline-killed child uses sampled peak",
+      "sample_checks": 33,
+      "setup_seconds": 0.219069843,
+      "solver_status": "NOT_RUN",
+      "stage": "hx",
+      "status": "PASS",
+      "table_bytes": 136218520,
+      "timeout": false,
+      "wall_seconds": 1.0328238799702376
+    },
+    "32": {
+      "analytic_relative_residual": 1.2627327611659297e-15,
+      "basis_enumeration_seconds": 11.105005737942122,
+      "basis_seconds": 27.71849028894212,
+      "cache_seconds": 50.429220724035986,
+      "case": "L32-m3-hx",
+      "command": [
+        "/home/h_ueda/ED2_PRESTO_LEX_CAPACITY_20261207/results/lex-capacity-node384-31700.jpmjpr1911/build/lex_large",
+        "hx"
+      ],
+      "dimension": 3800113,
+      "driver_seconds": 79.31781598704401,
+      "hx_all_blocks_ge_0p2s": false,
+      "hx_blocks": [
+        {
+          "block": 1,
+          "repetitions": 37,
+          "seconds": 0.18424127099569887
+        },
+        {
+          "block": 2,
+          "repetitions": 37,
+          "seconds": 0.18218087393324822
+        },
+        {
+          "block": 3,
+          "repetitions": 37,
+          "seconds": 0.1816320070065558
+        }
+      ],
+      "hx_seconds": 0.004923807403601303,
+      "length": 32,
+      "log": "stdout.log",
+      "peak_rss_kib": 11381248,
+      "peak_table_bytes": 8613005232,
+      "proof_sha256": {
+        "basis.bin": "89c1264f4971fddf009059ac628557a16f41851cc0408a9e709a5c5b2e8cd4d9",
+        "hx.bin": "796bb0323ec5234fddb7eb5a898cd494aeda0b7a3f8f6997fc058cbec0d4aefa"
+      },
+      "raw_dimension": 5863525154816,
+      "records": 72197249,
+      "returncode": 0,
+      "rss_note": "Linux child wait4 ru_maxrss; deadline-killed child uses sampled peak",
+      "sample_checks": 33,
+      "setup_seconds": 16.613484551,
+      "solver_status": "NOT_RUN",
+      "stage": "hx",
+      "status": "PASS",
+      "table_bytes": 8605927320,
+      "timeout": false,
+      "wall_seconds": 79.55535847495776
+    }
+  },
+  "source_commit": "e50f13767778321644d02a63782eb6d5d1ab4ed5"
+}

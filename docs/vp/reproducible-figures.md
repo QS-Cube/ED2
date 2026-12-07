@@ -5,18 +5,22 @@ supplement and documentation figures. Numeric tables are generated from the
 same JSON records as the figures. The export keeps source identities,
 measurement scopes and evidence limitations alongside each result.
 
-This pipeline currently reads the two reviewed formats:
+This pipeline currently reads three reviewed formats:
 
 | Input | Accepted evidence | Figure scope |
 | --- | --- | --- |
 | `data/capacity-node384-20261207.json` | Job 31692, diagonal-spin eigensolves and separate synthetic CSR action checks | RSS versus completed dimension, with the two fixture classes in separate panels |
 | `data/lex-capacity-node384-20261207.json` | Job 31700, cubic three-spin-flip basis and cached Hx checks through L32 | Dimensions, RSS/table payload, and explicitly diagnostic stage timings |
+| `data/lex-scaleup-node384-20261207.json` | Job 31702, basis/Hx through L52 and conventional Lanczos at L16, L48, L50 and L52 | Separate scaleup dimension/memory, phase-timing and returned-vector accuracy panels |
 
 See the [single-node capacity record](single-node-capacity.md) and
 [lex capacity record](lex-capacity-results.md) for the scientific scope.
-Neither input establishes a general interacting eigensolve at the int32
-endpoint. The lex record contains no eigensolver execution. Its short Hx
-blocks and single campaign do not qualify a comparative performance claim.
+None establishes a general interacting eigensolve at the int32 endpoint.
+The earlier lex record contains no eigensolver execution. The scaleup record
+has four completed solver cases, and retains the distinction between a small
+returned-vector residual and proof of the lowest eigenpair. Its five Hx
+blocks per case pass the runner's duration/spread test, but one campaign does
+not qualify a comparative performance or strong-scaling claim.
 
 ## Generate the exports
 
@@ -36,7 +40,7 @@ python3 scripts/evidence/build_figures.py --out evidence-tables --no-figures
 ```
 
 `--input PATH` selects one reviewed JSON record and can be repeated for the
-two different schemas. The default inputs are the two files listed above.
+different schemas. The default inputs are the three files listed above.
 Existing output directories are refused to prevent stale and new figures
 from being mixed.
 
@@ -44,9 +48,11 @@ from being mixed.
 | --- | --- |
 | `normalized.json` | Complete original evidence metadata and digest maps, plus normalized rows with explicit evidence classes |
 | `lex_cases.csv` | Both basis-only and Hx child records; missing stage measurements are empty |
+| `lex_scaleup.csv` | Scaleup child records, including only actually completed solver values; emitted when that input is present |
 | `spin_capacity.csv` | Diagonal-spin basis/cache/conventional-Lanczos observations |
 | `synthetic_capacity.csv` | Synthetic CSR observations with explicit `solver_status=NOT_RUN` |
 | `lex_dimensions`, `lex_memory`, `lex_diagnostic_timings`, `capacity_memory` | Vector PDF and SVG figures plus PNG previews, when the relevant input is present |
+| `scaleup_dimensions_memory`, `scaleup_diagnostic_timings`, `scaleup_solver_checks` | Separate scaleup figures; campaigns are never joined into one curve |
 | `CAPTIONS.md` | Captions with measurement qualifications, source commit and archive identities |
 | `manifest.json`, `SHA256SUMS` | Input, producer and generated-artifact hashes, versions and export status |
 
@@ -83,14 +89,25 @@ child process**. The separately executed basis-only process remains in the
 tables and is not spliced into an end-to-end measurement. Setup and
 enumeration are subphases of basis construction; they are checked against
 their parent timer and never added to it a second time. The Hx statistic is
-the median of the three per-block action means, not a confidence interval or
-an independent campaign repeat.
+the median of the per-block action means (three blocks in job 31700, five in
+job 31702), not a confidence interval or an independent campaign repeat.
+The scaleup solver duration is added only for completed solver cases; missing
+solver stages remain `NOT_RUN` with empty CSV values. Long blocks remove one
+short-timing limitation without measuring between-run variability.
 
 The normalizer checks that these non-overlapping measured phases fit inside
 the recorded driver time and exposes the remaining uninstrumented duration.
 Child RSS and array payload are distinct measurements: resident lex tables
 are already part of the process memory, so the two curves must not be added.
 No comparison speedup or thread-scaling efficiency is synthesized.
+
+The scaleup reader separately validates norm, residual, energy/Rayleigh and
+physical/shifted-energy consistency. The numerical analytic-bound width is
+exported separately from the residual and is not presented as an
+interval-certified ground-state error. It retains the packaged harness
+identity independently of the matching production-source commit. Raw ranks
+and CSR offsets have an int64 contract; a reduced basis dimension below the
+int32 endpoint does not imply that every intermediate integer fits int32.
 
 Failed, timed-out, incomplete, malformed and unknown-schema input causes a
 nonzero exit. The reader also rejects duplicate cases, conflicting coverage,
@@ -106,8 +123,8 @@ accepted as a reviewed record. A new campaign first needs its final status,
 complete source/input provenance, numeric checks, completed-stage definition
 and measurement qualifications. Add a documented reader and regression cases
 when that evidence differs from the present formats; do not relabel a newer
-solver campaign with the basis/Hx-only schema. The current export command
-does not assume that any pending PRESTO campaign has completed.
+solver campaign with the basis/Hx-only schema. Only an explicitly reviewed
+campaign is admitted; a pending run is never assumed complete.
 
 Acceptance tests run without a compiler or plotting library:
 

@@ -58,6 +58,11 @@ EXTRA_DIST = test_ex1.sh test_common.sh \
              large_capacity/lex_capacity_pbs.py large_capacity/lex_capacity.pbs \
              large_capacity/lex_capacity_submit.sh large_capacity/lex_capacity_status.sh \
              large_capacity/lex_capacity_test.py \
+             large_capacity/lex_scale.py large_capacity/lex_scale_driver.f90 \
+             large_capacity/lex_scale_test.py \
+             large_capacity/lex_scale_data/SOURCE_MANIFEST.json \
+             large_capacity/lex_scale_data/planned-capacity.json \
+             large_capacity/lex_scale_data/presto-31700-reference.json \
              scientific_applications/README.md \
              scientific_applications/capture_build.py \
              scientific_applications/fixtures/plateau4/input.dat \
