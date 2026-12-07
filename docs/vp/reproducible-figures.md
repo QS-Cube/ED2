@@ -143,3 +143,7 @@ Job 31789 uses a separate reviewed CSV schema. See [the cache results](wk_dim_sc
 ## Fixed-CSR reference confirmation
 
 The separate [OpenMP confirmation](openmp-scaling.md#bracketing-confirmation-job-31838) retains all 45 visits, 225 blocks, 18 brackets and 93 VMA observations. Run `python3 scripts/evidence/check_hxbracket_31838.py` to reproduce its timing eligibility and residency checks. Both global reference gates fail; a passing table audit does not qualify a normalized strong-scaling curve. The retained tables are separate from the capacity figure pipeline.
+
+## Stage 14 and current-source refresh
+
+The [separate workflow comparison](benchmark-methodology.md#1000-site-xxz-workflow-comparison) retains 50 historical and 21 current-source trials. Run `python3 scripts/evidence/check_stage14.py` to reproduce their separate summary and paired statistics. It does not qualify a cross-library speedup.
