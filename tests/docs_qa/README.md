@@ -29,7 +29,7 @@ an HTTP link to a paper is not validated by this command.
 On a CI runner or workstation with browser installation available:
 
 ```bash
-python -m pip install playwright==1.51.1
+python -m pip install playwright==1.62.0
 python -m playwright install --with-deps chromium
 npm install --prefix /tmp/ed2-docs-browser --no-audit --no-fund mathjax@3.2.2
 python tests/docs_qa/check_browser.py \

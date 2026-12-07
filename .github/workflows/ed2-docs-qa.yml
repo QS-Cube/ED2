@@ -75,7 +75,7 @@ jobs:
           node-version: "22"
       - name: Install browser and pinned documentation dependencies
         run: |
-          python -m pip install -r docs/requirements.txt 'playwright==1.51.1'
+          python -m pip install -r docs/requirements.txt 'playwright==1.62.0'
           python -m playwright install --with-deps chromium
           npm install --prefix "$RUNNER_TEMP/ed2-docs-browser" --ignore-scripts --no-audit --no-fund mathjax@3.2.2
       - name: Render theory and applications, then check mobile navigation
