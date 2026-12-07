@@ -165,8 +165,14 @@ def main():
             ('lex_memory_guard', {'ED2_BASIS_BUILD': 'two_pass', 'ED2_REPRESENTATIVE': 'lex',
                                   'ED2_MEMORY_LIMIT_BYTES': '1'}, 'memory'),
             ('lex_candidate_preallocation_guard', {'ED2_BASIS_BUILD': 'retained', 'ED2_REPRESENTATIVE': 'lex',
-                                  'ED2_MEMORY_LIMIT_BYTES': '1'}, 'Lex candidate table allocation')]:
-        result = run(exe, oracle.basis_input(case), out / 'guards' / name, options)
+                                  'ED2_MEMORY_LIMIT_BYTES': '800000'}, 'Lex candidate table allocation')]:
+        guard_case = case
+        if name == 'lex_candidate_preallocation_guard':
+            # Leave room for certified symmetry setup, then exercise the
+            # separate DP-table guard. A one-byte cap now correctly fails
+            # earlier while reserving the setup generator/input payload.
+            guard_case = oracle.fixture('candidate_budget', [1]*8, 0, 4096, [oracle.cycle(8)], [8])
+        result = run(exe, oracle.basis_input(guard_case), out / 'guards' / name, options)
         require(result.returncode != 0 and diagnostic.lower().encode() in result.stdout.lower(),
                 'Missing expected guard: ' + name)
         guards.append(name)

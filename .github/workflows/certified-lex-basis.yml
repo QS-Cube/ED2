@@ -8,6 +8,9 @@ on:
       - 'tests/lex_setup_v5/**'
       - 'tests/audit_basis_symmetry*'
       - 'tests/capacity_basis*'
+      - 'tests/lex_limits*'
+      - 'tests/lex_resource_memory*'
+      - 'tests/large_capacity/lex_capacity*'
       - '.github/workflows/certified-lex-basis.yml'
   push:
     branches: [main]
@@ -16,6 +19,9 @@ on:
       - 'tests/lex_basis/**'
       - 'tests/lex_setup_v5/**'
       - 'tests/capacity_basis*'
+      - 'tests/lex_limits*'
+      - 'tests/lex_resource_memory*'
+      - 'tests/large_capacity/lex_capacity*'
       - '.github/workflows/certified-lex-basis.yml'
   workflow_dispatch:
 
@@ -40,7 +46,7 @@ jobs:
       - name: Install GNU Fortran and independent eigensolver reference
         run: |
           sudo apt-get update -qq
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y gfortran-${{ matrix.gnu }} python3-numpy
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y gfortran-${{ matrix.gnu }} python3-numpy liblapack-dev libblas-dev
       - name: Recover the verified colex v3 source baseline
         run: |
           mkdir -p "$RUNNER_TEMP/frozen-v3"
@@ -74,12 +80,33 @@ jobs:
           python3 -B tests/capacity_basis_regression.py \
             --source "$PWD/source" --baseline-source "$RUNNER_TEMP/frozen-capacity-main" \
             --output "$RUNNER_TEMP/capacity-basis" --fc gfortran-${{ matrix.gnu }}
+      - name: Configurable lex limits and persistent symmetry memory
+        run: |
+          mkdir -p "$RUNNER_TEMP/frozen-lex-capacity-main"
+          for file in ed2_kinds.f90 input_param.f90 lex_symmetry.f90 state_lists.f90; do
+            git show "d5e4b5f55725987424dba0a311e8138bbb8ee523:source/$file" > "$RUNNER_TEMP/frozen-lex-capacity-main/$file"
+          done
+          python3 -B tests/lex_limits_regression.py \
+            --source "$PWD/source" --baseline-source "$RUNNER_TEMP/frozen-lex-capacity-main" \
+            --out "$RUNNER_TEMP/lex-limits" --fc gfortran-${{ matrix.gnu }}
+          python3 -B tests/lex_resource_memory.py \
+            --source "$PWD/source" --out "$RUNNER_TEMP/lex-memory" --fc gfortran-${{ matrix.gnu }}
+          python3 -B tests/large_capacity/lex_capacity_test.py
+      - name: Bounded end-to-end lex campaign smoke
+        run: |
+          ED2_FC=gfortran-${{ matrix.gnu }} python3 -B tests/large_capacity/lex_capacity.py \
+            --profile smoke --out "$RUNNER_TEMP/lex-capacity-smoke" \
+            --memory-gib 2 --cpu-limit 2 --budget-seconds 600
       - name: Upload the exact validation record
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: certified-lex-gnu-${{ matrix.gnu }}
           path: |
+            ${{ runner.temp }}/lex-limits/audit.json
+            ${{ runner.temp }}/lex-limits/source_snapshot/
+            ${{ runner.temp }}/lex-memory/**
+            ${{ runner.temp }}/lex-capacity-smoke.tar.gz
             ${{ runner.temp }}/capacity-basis/audit.json
             ${{ runner.temp }}/capacity-basis/source-snapshot/
             ${{ runner.temp }}/lex-validation/audit.json

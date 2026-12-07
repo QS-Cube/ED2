@@ -58,8 +58,20 @@ module input_param
   character(len=32), parameter, private :: wavefunction_end_v3='ED2_WAVEFUNCTION_END_V3'
   integer(index_int), parameter :: checkpoint_chunk_entries=65536_index_int
   private :: validate_v3_record_framing
+  ! The owner is lex_symmetry's saved module variable.  Referencing its live
+  ! counter keeps resets and failed/repeated setup visible without making
+  ! this input module depend on a particular symmetry implementation.
+  integer(offset_int), pointer, private, save :: symmetry_payload_counter=>null()
   !
 contains
+  subroutine register_symmetry_payload_counter(counter)
+    ! Only a saved/module-lifetime TARGET may be registered.  Setup is serial;
+    ! all subsequent OpenMP consumers only read the completed table payload.
+    integer(offset_int), target, intent(in) :: counter
+    if(counter<0_offset_int)error stop 'Negative resident symmetry payload'
+    symmetry_payload_counter=>counter
+  end subroutine register_symmetry_payload_counter
+
   function resident_input_payload_bytes(include_vectors) result(bytes)
     logical, optional, intent(in) :: include_vectors
     integer(offset_int) :: bytes
@@ -67,6 +79,9 @@ contains
     with_vectors=.true.
     if(present(include_vectors))with_vectors=include_vectors
     bytes=0_offset_int
+    if(associated(symmetry_payload_counter))then
+      bytes=checked_offset_add(bytes,symmetry_payload_counter,'Resident symmetry table payload')
+    end if
     if(allocated(p_one))bytes=checked_offset_add(bytes, &
       checked_offset_product(size(p_one,kind=offset_int),4_offset_int, &
       'Input array payload'),'Resident input payload')
@@ -142,7 +157,8 @@ contains
   !
   subroutine read_ip 
     integer :: i,j,k,l,m,n
-    integer :: tmp
+    integer :: tmp,allocation_status
+    integer(offset_int) :: input_bytes,phase_entries,correlation_bytes
     !
     write(*,'(" ### Read input_parameters. ")')
     read(*,input_parameters)
@@ -155,6 +171,40 @@ contains
     if(cal_cf==1)then
       if(NO_two_cf<0)error stop 'NO_two_cf must be nonnegative'
     end if
+    ! Raising a lex setup cap also increases the ordinary input phase table.
+    ! Budget these arrays before allocation, using 64-bit checked products
+    ! rather than first multiplying the six default-INTEGER extents.
+    phase_entries=1_offset_int
+    do i=1,6
+      select case(i)
+      case(1); tmp=L1
+      case(2); tmp=L2
+      case(3); tmp=L3
+      case(4); tmp=L4
+      case(5); tmp=L5
+      case(6); tmp=L6
+      end select
+      phase_entries=checked_offset_product(phase_entries,int(tmp,offset_int),'Input phase table entries')
+    end do
+    input_bytes=checked_offset_product(phase_entries,16_offset_int,'Input phase table payload')
+    input_bytes=checked_offset_add(input_bytes, &
+      checked_offset_product(int(NO_one,offset_int),28_offset_int,'Input one-body payload'), &
+      'Input allocation payload')
+    input_bytes=checked_offset_add(input_bytes, &
+      checked_offset_product(int(NO_two,offset_int),80_offset_int,'Input two-body payload'), &
+      'Input allocation payload')
+    input_bytes=checked_offset_add(input_bytes, &
+      checked_offset_product(int(NOS,offset_int),12_offset_int,'Input spin and capacity payload'), &
+      'Input allocation payload')
+    input_bytes=checked_offset_add(input_bytes, &
+      checked_offset_product(int(NOS,offset_int)+1_offset_int,24_offset_int,'Input generator payload'), &
+      'Input allocation payload')
+    correlation_bytes=0_offset_int
+    if(cal_cf==1)correlation_bytes=checked_offset_product(int(NO_two_cf,offset_int), &
+      8_offset_int+int(storage_size(.false.)/8,offset_int),'Input correlation payload')
+    input_bytes=checked_offset_add(input_bytes,correlation_bytes,'Input allocation payload')
+    call require_memory_budget(checked_offset_add(resident_input_payload_bytes(),input_bytes, &
+      'Input allocation and resident payload'),'Input arrays including symmetry phases')
     !
     write(*,'(" ### Set wavevectors. ")')
     PI = acos(-1.0d0)
@@ -171,7 +221,8 @@ contains
     write(*,'(" ### Allocation arrays. ")')
     allocate(p_one(NO_one),p_two(2,NO_two),Jint(9,NO_two),hvec(3,NO_one),shift_1(0:NOS),&
       shift_2(0:NOS),shift_3(0:NOS),shift_4(0:NOS),shift_5(0:NOS),shift_6(0:NOS),&
-      explist(L1,L2,L3,L4,L5,L6),local_NODmax(NOS),local_spin(NOS))
+      explist(L1,L2,L3,L4,L5,L6),local_NODmax(NOS),local_spin(NOS),stat=allocation_status)
+    call require_allocation(allocation_status,'Input arrays including symmetry phases')
     !
     write(*,'(" ### Set phase factors. ")')
     forall(i=1:L1,j=1:L2,k=1:L3,l=1:L4,m=1:L5,n=1:L6) explist(i,j,k,l,m,n) = &
@@ -297,7 +348,8 @@ contains
     !
     if(cal_cf==1)then
       write(*,'(" ### Read FILE_two_cf. ")')
-      allocate(p_two_cf(2,NO_two_cf), swap_list(NO_two_cf))
+      allocate(p_two_cf(2,NO_two_cf), swap_list(NO_two_cf),stat=allocation_status)
+      call require_allocation(allocation_status,'Input correlation arrays')
       open(10, file=trim(adjustl(FILE_two_cf)),status='old')
       do i = 1, NO_two_cf
         read(10,*) p_two_cf(1,i), p_two_cf(2,i)

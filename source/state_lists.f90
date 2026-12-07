@@ -1,9 +1,9 @@
 module state_lists
-  use iso_fortran_env, only: int64
+  use iso_fortran_env, only: int64, error_unit
   use ed2_kinds, only: index_int, checked_index, checked_offset_add, checked_offset_product, &
-    require_memory_budget
+    require_memory_budget, require_allocation, memory_limit_bytes
   use lex_symmetry, only: lex_prepare, lex_reset, lex_ready, lex_orbit_min, lex_canonical, lex_weight, &
-    lex_group_order, lex_word_count, lex_table_bytes, lex_setup_seconds
+    lex_group_order, lex_word_count, lex_table_bytes, lex_peak_table_bytes, lex_setup_seconds
   implicit none
   integer(int64), allocatable :: cum_ltd_rep_combination(:,:)
   integer(int64), allocatable :: ltd_rep_combination(:,:)
@@ -44,6 +44,7 @@ module state_lists
   private :: indexed_representative_SQ, indexed_checkstate_SQ
   ! Representative convention is selected once on the serial setup path.
   logical, private, save :: basis_lex_enabled = .false.
+  private :: lex_environment_limit
   private :: allocate_lists_omp_SQ_lex, lex_candidate_tables, lex_candidate_unrank, lex_candidate_next
   private :: checked_basis_sum, sort_basis_pairs, basis_two_pass_scan, basis_two_pass_tables
   private :: allocate_lists_two_pass, basis_build_two_pass, basis_storage_guard, basis_resident_payload_bytes
@@ -78,14 +79,53 @@ contains
     total=left+right
   end function checked_basis_sum
 
+  integer(int64) function lex_environment_limit(name,default_value,maximum) result(value)
+    character(len=*), intent(in) :: name
+    integer(int64), intent(in) :: default_value,maximum
+    character(len=64) :: option
+    integer :: status,ios,j
+    value=default_value
+    call get_environment_variable(name,option,status=status)
+    if(status==1)return
+    if(status/=0)then
+      write(error_unit,'(a,a)')trim(name),': value is too long or unavailable'
+      error stop 1
+    end if
+    option=adjustl(option)
+    if(len_trim(option)==0)then
+      write(error_unit,'(a,a)')trim(name),': expected a positive decimal integer'
+      error stop 1
+    end if
+    do j=1,len_trim(option)
+      if(option(j:j)<'0'.or.option(j:j)>'9')then
+        write(error_unit,'(a,a)')trim(name),': expected a positive decimal integer'
+        error stop 1
+      end if
+    end do
+    read(option,*,iostat=ios)value
+    if(ios/=0)then
+      write(error_unit,'(a,a)')trim(name),': value exceeds the 64-bit integer range'
+      error stop 1
+    end if
+    if(value<1_int64.or.value>maximum)then
+      write(error_unit,'(a,a,i0,a)')trim(name),': value must be in [1, ',maximum,']'
+      error stop 1
+    end if
+  end function lex_environment_limit
+
   subroutine prepare_representative_convention()
     use input_param, only: NOS,L1,L2,L3,L4,L5,L6,M1,M2,M3,M4,M5,M6, &
-      shift_1,shift_2,shift_3,shift_4,shift_5,shift_6,local_NODmax,representative_convention
+      shift_1,shift_2,shift_3,shift_4,shift_5,shift_6,local_NODmax,representative_convention, &
+      register_symmetry_payload_counter
     character(len=32) :: option
     character(len=256) :: reason
-    integer :: status
+    integer :: status,max_words,max_stabilizer
+    integer(int64) :: max_table_bytes,effective_table_bytes,process_limit,setup_resident_bytes,generator_bytes
     integer, allocatable :: generators(:,:)
     logical :: ok
+    ! lex_table_bytes has module lifetime and remains a valid target even
+    ! after a failed preparation or an explicit reset to the colex route.
+    call register_symmetry_payload_counter(lex_table_bytes)
     call lex_reset()
     basis_lex_enabled=.false.
     representative_convention='colex-v1'
@@ -100,10 +140,31 @@ contains
       write(*,'(a)')'ED2_REPRESENTATIVE colex'
       write(*,'(a)')'ED2_BASIS_CONVENTION colex-v1'
     case('lex')
-      allocate(generators(0:NOS,6))
+      max_words=int(lex_environment_limit('ED2_LEX_MAX_WORDS',200000_int64,int(huge(0)-1,int64)))
+      max_stabilizer=int(lex_environment_limit('ED2_LEX_MAX_STABILIZER',4096_int64,1048576_int64))
+      max_table_bytes=lex_environment_limit('ED2_LEX_MAX_TABLE_BYTES',268435456_int64,huge(0_int64))
+      generator_bytes=checked_offset_product(24_int64,int(NOS,int64)+1_int64,'Lex generator copy')
+      setup_resident_bytes=checked_offset_add(basis_resident_payload_bytes(.true.),generator_bytes, &
+        'Lex setup resident inputs')
+      call require_memory_budget(setup_resident_bytes,'Lex setup input and generator payload')
+      process_limit=memory_limit_bytes()
+      effective_table_bytes=max_table_bytes
+      if(process_limit>0_int64)then
+        if(process_limit<=setup_resident_bytes) &
+          error stop 'ED2_MEMORY_LIMIT_BYTES leaves no room for lex group tables'
+        effective_table_bytes=min(effective_table_bytes,process_limit-setup_resident_bytes)
+      end if
+      write(*,'(a,i0)')'ED2_LEX_MAX_WORDS ',max_words
+      write(*,'(a,i0)')'ED2_LEX_MAX_STABILIZER ',max_stabilizer
+      write(*,'(a,i0)')'ED2_LEX_MAX_TABLE_BYTES ',max_table_bytes
+      write(*,'(a,i0)')'ED2_LEX_EFFECTIVE_TABLE_BYTES ',effective_table_bytes
+      write(*,'(a,i0)')'ED2_LEX_SETUP_RESIDENT_BYTES ',setup_resident_bytes
+      allocate(generators(0:NOS,6),stat=status)
+      call require_allocation(status,'Lex generator copy')
       generators(:,1)=shift_1; generators(:,2)=shift_2; generators(:,3)=shift_3
       generators(:,4)=shift_4; generators(:,5)=shift_5; generators(:,6)=shift_6
-      call lex_prepare(NOS,generators,[L1,L2,L3,L4,L5,L6],[M1,M2,M3,M4,M5,M6],local_NODmax,ok,reason)
+      call lex_prepare(NOS,generators,[L1,L2,L3,L4,L5,L6],[M1,M2,M3,M4,M5,M6],local_NODmax,ok,reason, &
+        max_words=max_words,max_stabilizer=max_stabilizer,max_table_bytes=effective_table_bytes)
       deallocate(generators)
       if(.not.ok)then
         write(*,'(a)')'ED2_LEX_CERTIFICATE failed: '//trim(reason)
@@ -117,6 +178,9 @@ contains
         ' words=',lex_word_count,' table_bytes=',lex_table_bytes
       write(*,'(a,i0)')'ED2_LEX_GROUP_ORDER ',lex_group_order
       write(*,'(a,i0)')'ED2_LEX_TABLE_BYTES ',lex_table_bytes
+      write(*,'(a,i0)')'ED2_LEX_PEAK_TABLE_BYTES ',lex_peak_table_bytes
+      write(*,'(a,i0)')'ED2_LEX_SETUP_MAJOR_PAYLOAD_BYTES ', &
+        checked_offset_add(setup_resident_bytes,lex_peak_table_bytes,'Lex setup peak payload')
       write(*,'(a,es24.15)')'ED2_LEX_SETUP_SECONDS ',lex_setup_seconds
     case default
       error stop 'ED2_REPRESENTATIVE must be colex or lex'
@@ -1012,10 +1076,14 @@ contains
     if(int(part,int64)<=extra)last=last+1_int64
   end subroutine basis_partition_bounds
 
-  function basis_resident_payload_bytes() result(bytes)
+  function basis_resident_payload_bytes(include_vectors) result(bytes)
     use input_param, only: resident_input_payload_bytes
+    logical, optional, intent(in) :: include_vectors
     integer(int64) :: bytes
-    bytes=resident_input_payload_bytes(.false.)
+    logical :: with_vectors
+    with_vectors=.false.
+    if(present(include_vectors))with_vectors=include_vectors
+    bytes=resident_input_payload_bytes(with_vectors)
     if(allocated(cum_ltd_rep_combination))bytes=checked_offset_add(bytes, &
       checked_offset_product(8_int64,size(cum_ltd_rep_combination,kind=int64),'Basis counting table'), &
       'Resident basis table payload')
@@ -1038,7 +1106,6 @@ contains
       checked_offset_product(4_int64,size(symmetry_word_ell,kind=int64),'Symmetry words'),'Resident basis table payload')
     if(allocated(symmetry_masks))bytes=checked_offset_add(bytes, &
       checked_offset_product(8_int64,size(symmetry_masks,kind=int64),'Symmetry masks'),'Resident basis table payload')
-    bytes=checked_offset_add(bytes,lex_table_bytes,'Resident basis and lex table payload')
   end function basis_resident_payload_bytes
 
   subroutine basis_storage_guard(dimension,metadata_bytes)

@@ -25,6 +25,8 @@ EXTRA_DIST = \
   .readthedocs.yaml \
   docs/development/certified-lex-basis.md \
   docs/development/exact-lex-setup-v5.md \
+  docs/development/lex-resource-limits.md \
+  docs/development/lex-capacity-presto.md \
   docs/development/coefficient-certified-cache-cap-main.md \
   docs/development/csr-release-padded-main.md \
   docs/development/direct-complex-csr-two-pass.md \

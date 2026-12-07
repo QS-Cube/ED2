@@ -97,6 +97,13 @@ comparing complete calculations. See the [exact setup optimization and its
 v4 comparison](../development/exact-lex-setup-v5.md) for the implementation and
 validation procedure.
 
+For larger groups, the optional `ED2_LEX_MAX_WORDS`,
+`ED2_LEX_MAX_STABILIZER` and `ED2_LEX_MAX_TABLE_BYTES` settings expose the
+existing resource ceilings while preserving their defaults. Symmetry setup
+and the later cache, solver and restart guards include the resident lex
+tables in `ED2_MEMORY_LIMIT_BYTES`. See the [limits and memory accounting](../development/lex-resource-limits.md)
+and the [batched PRESTO validation](../development/lex-capacity-presto.md).
+
 ## Check the basic run first
 
 Start from a known working input deck:
