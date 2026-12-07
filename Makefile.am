@@ -66,6 +66,7 @@ EXTRA_DIST = \
   docs/vp/basis-construction.md \
   docs/vp/hamiltonian-caching.md \
   docs/vp/openmp-scaling.md \
+  docs/vp/single-node-capacity.md \
   docs/vp/wk_dim_scaling.md \
   docs/vp/wk_dim_scaling.png \
   docs/vp/wk_dim_scaling.svg \

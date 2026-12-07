@@ -12,6 +12,10 @@ add MPI, change the reduced-basis convention, or assume translation symmetry.
 The applicable physical model, symmetry tables, raw-rank range, library
 interfaces and memory allocation still impose their own limits.
 
+The [single-node capacity overview](../vp/single-node-capacity.md) separates
+these implementation limits from model-specific dimension estimates,
+phase memory plans and the evidence needed for a completed calculation.
+
 ## What a 64-GiB allocation can establish
 
 At dimension `2,147,483,647`, a representative-rank/normalization pair occupies
@@ -23,7 +27,7 @@ records, including duplicate targets and explicit zero coefficients. The
 32-bit reduced-index endpoint therefore cannot be exercised as a full
 physical eigensolve in the usual 64-GiB PRESTO allocation.
 
-There are three distinct kinds of evidence:
+There are four distinct kinds of evidence:
 
 | Check | Allocation | What it establishes |
 | --- | --- | --- |
