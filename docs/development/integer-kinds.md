@@ -58,8 +58,9 @@ with `ZCOPY`, avoiding a flattened `dim*NOK` or `n*n` length that can overflow
 before the call. Projected/dense workspace bounds are checked before their
 integer products are formed.
 
-Cache row widths and the `THS+1` row-pointer array length are calculated in
-int64 and checked before conversion to an index. CSR row-pointer **values**,
+Cache row widths are calculated in int64 before checked narrowing. The
+`THS+1` row-pointer array length remains int64 and is not narrowed to a
+reduced-state index. CSR row-pointer **values**,
 retained-entry positions, and value-array allocation extents remain int64
 throughout construction and multiplication. Both the padded-to-CSR path and
 the direct two-pass path support entry totals above `2^31-1`; target column
@@ -70,7 +71,8 @@ and int64 overflow before evaluating the requested arithmetic. Construction
 checks each one-based terminal pointer and the CSR payload before allocating
 the value arrays. The terminal pointer reserves one beyond the last entry;
 the byte-count limit can be tighter than this offset limit. The row-pointer
-array still requires `THS+1 <= 2^31-1`. Memory accounting requests
+array accepts `THS=2^31-1` with an int64 extent of `2^31`; this is an
+arithmetic limit, not a claim of a physically tested allocation. Memory accounting requests
 `SIZE(...,kind=offset_int)` directly, avoiding an overflowing default-integer
 intermediate. Array allocation may still fail when physical resources are
 insufficient.
@@ -80,8 +82,8 @@ With 128-bit complex coefficients, the CSR payload is
 number, and sixteen per coefficient. Relative to the earlier int32-offset
 layout, only the row-pointer array grows, by `4*(THS+1)` bytes. Record order,
 stored zeros, duplicate target records, and complex accumulation order are
-preserved. Existing checkpoints contain no CSR arrays and retain their V2
-format. External clients that directly inspect `ham2vec::csr_rowptr` must
+preserved. Checkpoints contain no CSR arrays; the bounded V3 checkpoint
+format described below is independent of CSR storage. External clients that directly inspect `ham2vec::csr_rowptr` must
 recompile against its int64 declaration.
 
 Representative labels now take eight bytes per reduced state, compared with
@@ -93,8 +95,10 @@ does not make an otherwise infeasible enumeration or eigensolve affordable.
 
 ## Checkpoint compatibility
 
-New checkpoints use `ED2_WAVEFUNCTION_BASIS_V2`. The native sequential
-unformatted layout retains six metadata records followed by the vector:
+`ED2_CHECKPOINT_FORMAT=auto` (the default) writes V2 for dimensions up to
+65,536 and bounded-record V3 for larger dimensions. `v2` and `v3` explicitly
+select a writer. The reader detects the format from each file, independently
+of the writer option. The V2 native sequential unformatted layout is:
 
 | Record | Payload | Integer width |
 | --- | --- | --- |
@@ -114,9 +118,37 @@ rank and normalization checks remain active.
 
 Untagged historical colex vectors remain accepted under the existing policy.
 Lex vectors require metadata embedded in their own file. New code can read
-matching old files; old executables cannot read new V2 files. Preserve the
+matching old files; old executables cannot read newer formats they do not
+implement. Preserve the
 original checkpoint when migrating. Native byte order and compiler/runtime
 record conventions remain relevant; this is not a portable archival format.
+
+### Bounded V3 records
+
+V3 uses the tag `ED2_WAVEFUNCTION_BASIS_V3`, version 3, and the same first
+five metadata layouts as V2. Record 6 stores an int32 chunk capacity in
+`1..65536`. Each following representative chunk contains two int64 inclusive
+endpoints, then the chunk's int64 ranks and real64 norms. Each vector chunk
+contains the same two int64 endpoints and complex128 coefficients. A final
+32-character `ED2_WAVEFUNCTION_END_V3` record marks completion. Chunk endpoints
+and loop arithmetic are int64, including when the final index is `INT32_MAX`.
+
+The rank/norm verification buffer is at most 1 MiB, independent of `D`.
+The input spin/permutation metadata has its own model-dependent storage.
+No full saved-rank/norm duplicate is allocated on the V3 path. The production
+reader validates chunk order, current basis identity, finite values, exact
+record lengths and the completion marker. Length checks reread a bounded
+record after `BACKSPACE`; GNU and Intel runtime qualification is required.
+The V1/V2 compatibility paths retain their whole-record temporary behavior.
+Use V3 for a large restart where those extra arrays would exceed RAM.
+
+This is an I/O and verification-memory change, not a file-size reduction.
+One coefficient file still contains approximately `32*D` payload bytes
+(ranks/norms and coefficients), and the separate basis file contains another
+`16*D`. Multiple saved vectors each carry their own basis identity.
+
+For the generic capacity planner, bounded basis option, actual allocation
+guards and PRESTO qualification, see [near-int32 capacity](near-int32-capacity.md).
 
 ## Reproducing the integer validation
 

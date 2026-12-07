@@ -69,6 +69,7 @@ nav:
       - Complex CSR implementation: development/generic-complex-csr-main.md
       - Typed BLAS/LAPACK interfaces: development/typed-blas-lapack-main.md
       - Integer kinds and large basis labels: development/integer-kinds.md
+      - Single-node near-int32 capacity: development/near-int32-capacity.md
       - Cubic capacity preflight: development/presto-capacity.md
       - Coefficient-certified cache capacity: development/coefficient-certified-cache-cap-main.md
       - Optional padded-cache release: development/csr-release-padded-main.md

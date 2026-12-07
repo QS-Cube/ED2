@@ -125,6 +125,20 @@ jobs:
             --fc ifx --flags="-O0 -g -qopenmp -check all -traceback" \
             --out "$RUNNER_TEMP/ifx-integer-cache-bounds"
 
+      - name: Bounded basis construction, V3 IO and solver capacity guards
+        shell: bash
+        run: |
+          set -eo pipefail
+          source /opt/intel/oneapi/setvars.sh > /dev/null 2>&1
+          python3 -B tests/capacity_basis_regression.py \
+            --fc ifx --flags="-O2 -qopenmp -fp-model precise -check all -traceback" \
+            --output "$RUNNER_TEMP/ifx-capacity-basis"
+          python3 -B tests/integer_kinds/capacity_checkpoint.py \
+            --fc ifx --flags="-O0 -g -check all -traceback" \
+            --out "$RUNNER_TEMP/ifx-capacity-checkpoint"
+          python3 -B tests/integer_kinds/capacity_solver.py \
+            --fc ifx --flags="-O0 -g -qopenmp -check all -traceback -qmkl=sequential" \
+            --libs="" --out "$RUNNER_TEMP/ifx-capacity-solver"
       - name: Independent physical operators vs NumPy (OpenMP 1 and 4)
         shell: bash
         run: |
@@ -241,6 +255,9 @@ jobs:
         with:
           name: intel-ifx-oneapi-mkl-lp64-evidence
           path: |
+            ${{ runner.temp }}/ifx-capacity-basis/audit.json
+            ${{ runner.temp }}/ifx-capacity-checkpoint/**
+            ${{ runner.temp }}/ifx-capacity-solver/**
             ${{ runner.temp }}/ifx-integer-model-rejection.log
             ${{ runner.temp }}/ifx-integer-ranks/**
             ${{ runner.temp }}/ifx-integer-checkpoints/**

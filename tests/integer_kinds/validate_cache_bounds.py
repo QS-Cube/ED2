@@ -54,8 +54,21 @@ def main():
     for test in ('mnte-overflow', 'one-body-width-overflow', 'two-body-width-overflow'):
         run(test, test, {}, False, 'Hamiltonian cache row width')
     run('padded-bytes-overflow', 'padded-bytes-overflow', {}, False, 'Hamiltonian cache payload bytes')
-    run('packed-rowptr-overflow', 'packed-rowptr-overflow', packed, False, 'CSR row-pointer extent')
-    run('direct-rowptr-overflow', 'direct-rowptr-overflow', direct, False, 'CSR row-pointer extent')
+    run('maximum-width-budget', 'maximum-width-budget', {'ED2_MEMORY_LIMIT_BYTES': '1048576'},
+        False, 'Padded cache construction peak')
+    # Exercise the production extent calculation without allocating D+1
+    # pointers: D=INT32_MAX is now supported and needs an int64 extent.
+    for dimension in (1, (1 << 31) - 2, (1 << 31) - 1):
+        log, row = run('rowptr-extent-{}'.format(dimension), 'rowptr-extent', {},
+                       True, 'ED2_ROWPTR_EXTENT={}'.format(dimension + 1), (dimension,))
+        row.update(reduced_dimension=dimension, rowptr_extent=dimension + 1,
+                   allocated_records=0)
+    # These invoke the real allocation paths with a small explicit budget.
+    # Both must reject before allocating the 16 GiB row-pointer array.
+    run('packed-rowptr-budget', 'packed-rowptr-budget',
+        dict(packed, ED2_MEMORY_LIMIT_BYTES='1048576'), False, 'ED2_MEMORY_LIMIT_BYTES')
+    run('direct-rowptr-budget', 'direct-rowptr-budget',
+        dict(direct, ED2_MEMORY_LIMIT_BYTES='1048576'), False, 'ED2_MEMORY_LIMIT_BYTES')
     run('invalid-dimension', 'invalid-dimension', {}, False, 'positive reduced dimension')
     for name, flags in [('padded', {}), ('coefficient-bound', {'ED2_CACHE_COEFF_BOUND': '1'}),
                         ('packed', packed), ('released', released), ('direct', direct)]:

@@ -1,6 +1,7 @@
 module input_param
   use iso_fortran_env, only: int64
-  use ed2_kinds, only: basis_int, index_int
+  use ed2_kinds, only: basis_int, offset_int, index_int, checked_offset_add, checked_offset_product, &
+    require_memory_budget, require_allocation
   implicit none
   integer(index_int) :: NOS       ! number of sites
   integer(index_int) :: NODmax    ! Upper limit value for number of down spins
@@ -53,8 +54,81 @@ module input_param
   complex(8),allocatable :: psi(:,:) 
   character(len=32), parameter, private :: basis_tag_v1='ED2_WAVEFUNCTION_BASIS_V1'
   character(len=32), parameter, private :: basis_tag_v2='ED2_WAVEFUNCTION_BASIS_V2'
+  character(len=32), parameter, private :: basis_tag_v3='ED2_WAVEFUNCTION_BASIS_V3'
+  character(len=32), parameter, private :: wavefunction_end_v3='ED2_WAVEFUNCTION_END_V3'
+  integer(index_int), parameter :: checkpoint_chunk_entries=65536_index_int
   !
 contains
+  function resident_input_payload_bytes(include_vectors) result(bytes)
+    logical, optional, intent(in) :: include_vectors
+    integer(offset_int) :: bytes
+    logical :: with_vectors
+    with_vectors=.true.
+    if(present(include_vectors))with_vectors=include_vectors
+    bytes=0_offset_int
+    if(allocated(p_one))bytes=checked_offset_add(bytes, &
+      checked_offset_product(size(p_one,kind=offset_int),4_offset_int, &
+      'Input array payload'),'Resident input payload')
+    if(allocated(p_two))bytes=checked_offset_add(bytes, &
+      checked_offset_product(size(p_two,kind=offset_int),4_offset_int, &
+      'Input array payload'),'Resident input payload')
+    if(allocated(local_NODmax))bytes=checked_offset_add(bytes, &
+      checked_offset_product(size(local_NODmax,kind=offset_int),4_offset_int, &
+      'Input array payload'),'Resident input payload')
+    if(allocated(shift_1))bytes=checked_offset_add(bytes, &
+      checked_offset_product(size(shift_1,kind=offset_int),4_offset_int, &
+      'Input array payload'),'Resident input payload')
+    if(allocated(shift_2))bytes=checked_offset_add(bytes, &
+      checked_offset_product(size(shift_2,kind=offset_int),4_offset_int, &
+      'Input array payload'),'Resident input payload')
+    if(allocated(shift_3))bytes=checked_offset_add(bytes, &
+      checked_offset_product(size(shift_3,kind=offset_int),4_offset_int, &
+      'Input array payload'),'Resident input payload')
+    if(allocated(shift_4))bytes=checked_offset_add(bytes, &
+      checked_offset_product(size(shift_4,kind=offset_int),4_offset_int, &
+      'Input array payload'),'Resident input payload')
+    if(allocated(shift_5))bytes=checked_offset_add(bytes, &
+      checked_offset_product(size(shift_5,kind=offset_int),4_offset_int, &
+      'Input array payload'),'Resident input payload')
+    if(allocated(shift_6))bytes=checked_offset_add(bytes, &
+      checked_offset_product(size(shift_6,kind=offset_int),4_offset_int, &
+      'Input array payload'),'Resident input payload')
+    if(allocated(p_two_cf))bytes=checked_offset_add(bytes, &
+      checked_offset_product(size(p_two_cf,kind=offset_int),4_offset_int, &
+      'Input array payload'),'Resident input payload')
+    if(allocated(Jint))bytes=checked_offset_add(bytes, &
+      checked_offset_product(size(Jint,kind=offset_int),8_offset_int, &
+      'Input array payload'),'Resident input payload')
+    if(allocated(hvec))bytes=checked_offset_add(bytes, &
+      checked_offset_product(size(hvec,kind=offset_int),8_offset_int, &
+      'Input array payload'),'Resident input payload')
+    if(allocated(local_spin))bytes=checked_offset_add(bytes, &
+      checked_offset_product(size(local_spin,kind=offset_int),8_offset_int, &
+      'Input array payload'),'Resident input payload')
+    if(allocated(list_s))bytes=checked_offset_add(bytes, &
+      checked_offset_product(size(list_s,kind=offset_int),8_offset_int, &
+      'Input array payload'),'Resident input payload')
+    if(allocated(list_r))bytes=checked_offset_add(bytes, &
+      checked_offset_product(size(list_r,kind=offset_int),8_offset_int, &
+      'Input array payload'),'Resident input payload')
+    if(with_vectors)then
+      if(allocated(ene))bytes=checked_offset_add(bytes, &
+        checked_offset_product(size(ene,kind=offset_int),8_offset_int, &
+        'Input array payload'),'Resident input payload')
+    end if
+    if(allocated(explist))bytes=checked_offset_add(bytes, &
+      checked_offset_product(size(explist,kind=offset_int),16_offset_int, &
+      'Input array payload'),'Resident input payload')
+    if(with_vectors)then
+      if(allocated(psi))bytes=checked_offset_add(bytes, &
+        checked_offset_product(size(psi,kind=offset_int),16_offset_int, &
+        'Input array payload'),'Resident input payload')
+    end if
+    if(allocated(swap_list))bytes=checked_offset_add(bytes, &
+      checked_offset_product(size(swap_list,kind=offset_int), &
+      int(storage_size(.false.)/8,offset_int),'Input logical array payload'),'Resident input payload')
+  end function resident_input_payload_bytes
+
   !
   elemental logical function real8_is_finite(value)
     real(8), intent(in) :: value
@@ -266,15 +340,45 @@ contains
     if(ios/=0)error stop 'Cannot close wavefunction basis metadata'
   end subroutine write_basis_provenance
 
-  subroutine write_basis_records(unit_number,dim)
+  integer(index_int) function checkpoint_format(dim) result(version)
+    integer(index_int), intent(in) :: dim
+    character(len=16) :: value
+    integer :: status
+    if(dim<1)error stop 'Checkpoint requires a positive reduced dimension'
+    call get_environment_variable('ED2_CHECKPOINT_FORMAT',value,status=status)
+    if(status==1)value='auto'
+    if(status/=0.and.status/=1)error stop 'ED2_CHECKPOINT_FORMAT is too long or unavailable'
+    select case(trim(adjustl(value)))
+    case('auto')
+      version=2_index_int
+      if(dim>checkpoint_chunk_entries)version=3_index_int
+    case('v2')
+      version=2_index_int
+    case('v3')
+      version=3_index_int
+    case default
+      error stop 'ED2_CHECKPOINT_FORMAT must be auto, v2, or v3'
+    end select
+  end function checkpoint_format
+
+  subroutine write_basis_records(unit_number,dim,written_version)
     integer, intent(in) :: unit_number,dim
+    integer(index_int), optional, intent(out) :: written_version
     integer :: ios
+    integer(index_int) :: version
+    integer(offset_int) :: first,last
     ! V2 changes only the representative ranks from int32 to int64. Site
     ! indices, reduced dimensions and the record version remain explicitly
     ! int32; compiler default-integer options cannot define the disk layout.
     ! This 52-byte record differs in size from every legacy complex(8)
     ! vector record (a multiple of 16 bytes), including dimensions one to three.
-    write(unit_number,iostat=ios)basis_tag_v2,representative_convention,2_index_int
+    version=checkpoint_format(dim)
+    if(present(written_version))written_version=version
+    if(version==3_index_int)then
+      write(unit_number,iostat=ios)basis_tag_v3,representative_convention,version
+    else
+      write(unit_number,iostat=ios)basis_tag_v2,representative_convention,version
+    end if
     if(ios/=0)error stop 'Cannot write wavefunction basis metadata header'
     write(unit_number,iostat=ios)NOS,NODmin,NODmax,int(dim,index_int)
     if(ios/=0)error stop 'Cannot write wavefunction basis metadata dimensions'
@@ -284,8 +388,18 @@ contains
     if(ios/=0)error stop 'Cannot write wavefunction basis metadata spins'
     write(unit_number,iostat=ios)shift_1,shift_2,shift_3,shift_4,shift_5,shift_6
     if(ios/=0)error stop 'Cannot write wavefunction basis metadata generators'
-    write(unit_number,iostat=ios)list_s,list_r
-    if(ios/=0)error stop 'Cannot write wavefunction basis metadata representatives'
+    if(version==3_index_int)then
+      write(unit_number,iostat=ios)checkpoint_chunk_entries
+      if(ios/=0)error stop 'Cannot write wavefunction chunk descriptor'
+      do first=1_offset_int,int(dim,offset_int),int(checkpoint_chunk_entries,offset_int)
+        last=min(int(dim,offset_int),first+int(checkpoint_chunk_entries,offset_int)-1_offset_int)
+        write(unit_number,iostat=ios)first,last,list_s(first:last),list_r(first:last)
+        if(ios/=0)error stop 'Cannot write wavefunction basis representative chunk'
+      end do
+    else
+      write(unit_number,iostat=ios)list_s,list_r
+      if(ios/=0)error stop 'Cannot write wavefunction basis metadata representatives'
+    end if
   end subroutine write_basis_records
 
   subroutine verify_basis_provenance(dim)
@@ -308,15 +422,34 @@ contains
     close(unit_number)
   end subroutine verify_basis_provenance
 
-  subroutine verify_basis_records(unit_number,dim)
+  subroutine checkpoint_record_probe(ios,context)
+    integer,intent(in)::ios
+    character(*),intent(in)::context
+    ! Sequential unformatted reads discard surplus payload. Reading one byte
+    ! beyond the expected record after BACKSPACE must therefore fail, with a
+    ! positive end-of-record error. EOF here is a different (invalid) record.
+    if(ios==0)then
+      write(*,'(2a)')trim(context),': unexpected trailing bytes in checkpoint record'
+      error stop 1
+    end if
+    if(ios<0)error stop 'Unexpected EOF while checking checkpoint record length'
+  end subroutine checkpoint_record_probe
+
+  subroutine verify_basis_records(unit_number,dim,read_version,read_chunk,other_payload_bytes)
     integer, intent(in) :: unit_number,dim
+    integer(index_int), optional, intent(out) :: read_version,read_chunk
+    integer(offset_int), optional, intent(in) :: other_payload_bytes
     character(len=32) :: tag
     character(len=16) :: convention
-    integer :: ios
-    integer(index_int) :: dims(4),sector(12),format_version
+    integer :: ios,istat
+    integer(index_int) :: dims(4),sector(12),format_version,chunk
+    integer(offset_int) :: first,last,saved_first,saved_last,ncopy,verify_bytes,extra_bytes
+    character(len=1) :: extra_byte
     integer(index_int), allocatable :: saved_caps(:),saved_maps(:,:),saved_ranks_v1(:)
     integer(basis_int), allocatable :: saved_ranks(:)
     real(8), allocatable :: saved_spin(:),saved_norms(:)
+    extra_bytes=0_offset_int
+    if(present(other_payload_bytes))extra_bytes=other_payload_bytes
     read(unit_number,iostat=ios)tag,convention,format_version
     if(ios/=0)error stop 'Invalid wavefunction basis metadata header'
     select case(tag)
@@ -324,55 +457,150 @@ contains
       if(format_version/=1_index_int)error stop 'Wavefunction basis tag and record version disagree'
     case(basis_tag_v2)
       if(format_version/=2_index_int)error stop 'Wavefunction basis tag and record version disagree'
+    case(basis_tag_v3)
+      if(format_version/=3_index_int)error stop 'Wavefunction basis tag and record version disagree'
     case default
       error stop 'Unknown wavefunction basis metadata version'
     end select
+    if(format_version==3_index_int)then
+      backspace(unit_number,iostat=ios)
+      if(ios/=0)error stop 'Cannot seek to checkpoint header record'
+      read(unit_number,iostat=ios)tag,convention,format_version,extra_byte
+      call checkpoint_record_probe(ios,'V3 header')
+    end if
     if(convention/=representative_convention)error stop 'Wavefunction representative convention does not match'
     read(unit_number,iostat=ios)dims
     if(ios/=0)error stop 'Invalid wavefunction basis metadata dimensions'
     if(any(dims/=[NOS,NODmin,NODmax,dim]))error stop 'Wavefunction basis dimensions do not match'
+    if(format_version==3_index_int)then
+      backspace(unit_number,iostat=ios)
+      if(ios/=0)error stop 'Cannot seek to checkpoint dimension record'
+      read(unit_number,iostat=ios)dims,extra_byte
+      call checkpoint_record_probe(ios,'V3 dimensions')
+    end if
     read(unit_number,iostat=ios)sector
     if(ios/=0)error stop 'Invalid wavefunction basis metadata sector'
     if(any(sector/=[L1,L2,L3,L4,L5,L6,M1,M2,M3,M4,M5,M6])) &
       error stop 'Wavefunction symmetry sector does not match'
-    allocate(saved_caps(NOS),saved_spin(NOS),saved_maps(0:NOS,6),saved_ranks(dim),saved_norms(dim))
+    if(format_version==3_index_int)then
+      backspace(unit_number,iostat=ios)
+      if(ios/=0)error stop 'Cannot seek to checkpoint sector record'
+      read(unit_number,iostat=ios)sector,extra_byte
+      call checkpoint_record_probe(ios,'V3 sector')
+    end if
+    verify_bytes=checked_offset_add(checked_offset_product(int(NOS,offset_int),36_offset_int, &
+      'Checkpoint spin and symmetry metadata'),24_offset_int,'Checkpoint symmetry zero indices')
+    call require_memory_budget(checked_offset_add( &
+      checked_offset_add(resident_input_payload_bytes(),extra_bytes,'Checkpoint resident arrays'), &
+      verify_bytes,'Checkpoint metadata verification'),'Checkpoint metadata')
+    allocate(saved_caps(NOS),saved_spin(NOS),saved_maps(0:NOS,6),stat=istat)
+    call require_allocation(istat,'Checkpoint spin and symmetry verification')
     read(unit_number,iostat=ios)saved_caps,saved_spin
     if(ios/=0)error stop 'Invalid wavefunction basis metadata spins'
     if(any(saved_caps/=local_NODmax).or.any(saved_spin/=local_spin)) &
       error stop 'Wavefunction local spin basis does not match'
+    if(format_version==3_index_int)then
+      backspace(unit_number,iostat=ios)
+      if(ios/=0)error stop 'Cannot seek to checkpoint spin record'
+      read(unit_number,iostat=ios)saved_caps,saved_spin,extra_byte
+      call checkpoint_record_probe(ios,'V3 spins')
+    end if
     read(unit_number,iostat=ios)saved_maps
     if(ios/=0)error stop 'Invalid wavefunction basis metadata generators'
     if(any(saved_maps(:,1)/=shift_1).or.any(saved_maps(:,2)/=shift_2).or. &
       any(saved_maps(:,3)/=shift_3).or.any(saved_maps(:,4)/=shift_4).or. &
       any(saved_maps(:,5)/=shift_5).or.any(saved_maps(:,6)/=shift_6)) &
       error stop 'Wavefunction symmetry generators do not match'
+    if(format_version==3_index_int)then
+      backspace(unit_number,iostat=ios)
+      if(ios/=0)error stop 'Cannot seek to checkpoint generator record'
+      read(unit_number,iostat=ios)saved_maps,extra_byte
+      call checkpoint_record_probe(ios,'V3 generators')
+    end if
+    deallocate(saved_caps,saved_spin,saved_maps)
+    chunk=dim
+    if(format_version==3_index_int)then
+      read(unit_number,iostat=ios)chunk
+      if(ios/=0)error stop 'Invalid wavefunction chunk descriptor'
+      if(chunk<1.or.chunk>checkpoint_chunk_entries)error stop 'Invalid wavefunction chunk size'
+      backspace(unit_number,iostat=ios)
+      if(ios/=0)error stop 'Cannot seek to checkpoint chunk descriptor'
+      read(unit_number,iostat=ios)chunk,extra_byte
+      call checkpoint_record_probe(ios,'V3 chunk descriptor')
+    end if
+    ncopy=min(int(chunk,offset_int),int(dim,offset_int))
+    verify_bytes=checked_offset_product(ncopy,16_offset_int,'Checkpoint verification buffer')
+    call require_memory_budget(checked_offset_add( &
+      checked_offset_add(resident_input_payload_bytes(),extra_bytes,'Checkpoint resident arrays'),verify_bytes, &
+      'Checkpoint resident payload'),'Checkpoint verification')
+    allocate(saved_norms(ncopy),stat=istat)
+    call require_allocation(istat,'Checkpoint normalization verification')
     if(format_version==1_index_int)then
-      allocate(saved_ranks_v1(dim))
+      allocate(saved_ranks_v1(ncopy),stat=istat)
+      call require_allocation(istat,'V1 checkpoint representative verification')
       read(unit_number,iostat=ios)saved_ranks_v1,saved_norms
       if(ios/=0)error stop 'Invalid wavefunction basis metadata representatives'
       ! Widen the saved coordinates, never narrow the current int64 basis.
-      saved_ranks=int(saved_ranks_v1,basis_int)
+      do first=1_offset_int,int(dim,offset_int)
+        if(int(saved_ranks_v1(first),basis_int)/=list_s(first)) &
+          error stop 'Wavefunction representative coordinates do not match'
+      end do
+      call check_norm_chunk(1_offset_int,int(dim,offset_int))
     else
-      read(unit_number,iostat=ios)saved_ranks,saved_norms
+      allocate(saved_ranks(ncopy),stat=istat)
+      call require_allocation(istat,'Checkpoint representative verification')
+      do first=1_offset_int,int(dim,offset_int),int(chunk,offset_int)
+        last=min(int(dim,offset_int),first+int(chunk,offset_int)-1_offset_int)
+        ncopy=last-first+1_offset_int
+        if(format_version==3_index_int)then
+          read(unit_number,iostat=ios)saved_first,saved_last,saved_ranks(1:ncopy),saved_norms(1:ncopy)
+          if(ios/=0)error stop 'Invalid wavefunction representative chunk'
+          if(saved_first/=first.or.saved_last/=last)error stop 'Wavefunction representative chunk order does not match'
+          backspace(unit_number,iostat=ios)
+          if(ios/=0)error stop 'Cannot seek to checkpoint representative chunk'
+          read(unit_number,iostat=ios)saved_first,saved_last,saved_ranks(1:ncopy),saved_norms(1:ncopy),extra_byte
+          call checkpoint_record_probe(ios,'V3 representative chunk')
+        else
+          read(unit_number,iostat=ios)saved_ranks,saved_norms
+          if(ios/=0)error stop 'Invalid wavefunction basis metadata representatives'
+        end if
+        if(any(saved_ranks(1:ncopy)/=list_s(first:last))) &
+          error stop 'Wavefunction representative coordinates do not match'
+        call check_norm_chunk(first,last)
+      end do
     end if
-    if(ios/=0)error stop 'Invalid wavefunction basis metadata representatives'
-    if(any(saved_ranks/=list_s))error stop 'Wavefunction representative coordinates do not match'
-    if(.not.all(real8_is_finite(saved_norms)))error stop 'Wavefunction basis normalization is nonfinite'
-    if(any(abs(saved_norms-list_r)>32.0d0*epsilon(1.0d0)*max(1.0d0,abs(list_r)))) &
-      error stop 'Wavefunction basis normalization does not match'
+    if(present(read_version))read_version=format_version
+    if(present(read_chunk))read_chunk=chunk
     write(*,'(a,a)')'ED2_WAVEFUNCTION_BASIS verified ',trim(representative_convention)
+  contains
+    subroutine check_norm_chunk(lo,hi)
+      integer(offset_int), intent(in) :: lo,hi
+      integer(offset_int) :: k,pos
+      ! Scalar checks avoid a compiler-sized logical or real temporary.
+      do k=lo,hi
+        pos=k-lo+1_offset_int
+        if(.not.real8_is_finite(saved_norms(pos)))error stop 'Wavefunction basis normalization is nonfinite'
+        if(abs(saved_norms(pos)-list_r(k))>32.0d0*epsilon(1.0d0)*max(1.0d0,abs(list_r(k)))) &
+          error stop 'Wavefunction basis normalization does not match'
+      end do
+    end subroutine check_norm_chunk
   end subroutine verify_basis_records
 
-  subroutine verify_wavefunction_provenance(unit_number,dim,legacy)
+  subroutine verify_wavefunction_provenance(unit_number,dim,legacy,version,chunk,other_payload_bytes)
     integer, intent(in) :: unit_number,dim
     logical, intent(out) :: legacy
+    integer(index_int), optional, intent(out) :: version,chunk
+    integer(offset_int), optional, intent(in) :: other_payload_bytes
     character(len=32) :: tag
     integer :: ios
+    integer(index_int) :: actual_version,actual_chunk
+    actual_version=0_index_int
+    actual_chunk=dim
     tag=''
     read(unit_number,iostat=ios)tag
     rewind(unit_number)
-    if(ios==0.and.(tag==basis_tag_v1.or.tag==basis_tag_v2))then
-      call verify_basis_records(unit_number,dim)
+    if(ios==0.and.(tag==basis_tag_v1.or.tag==basis_tag_v2.or.tag==basis_tag_v3))then
+      call verify_basis_records(unit_number,dim,actual_version,actual_chunk,other_payload_bytes)
       legacy=.false.
     else
       if(ios==0.and.index(tag,'ED2_WAVEFUNCTION_BASIS_')==1) &
@@ -382,6 +610,8 @@ contains
       legacy=.true.
       write(*,'(a)')'ED2_WAVEFUNCTION_BASIS reading an untagged colex-v1 vector'
     end if
+    if(present(version))version=actual_version
+    if(present(chunk))chunk=actual_chunk
   end subroutine verify_wavefunction_provenance
 
   subroutine write_wf(dim,i_vec_min,i_vec_max, NOE, ene) 
@@ -391,17 +621,31 @@ contains
     real(8),intent(in)::ene(1:NOE)
     character(200)::file_name
     character(500)::file_name1
-    integer::i_vec,i
+    integer(offset_int)::i_vec,i,first,last
+    integer(index_int)::version
+    integer::ios
     if(wr_wf /= 1) return
 
     do i_vec=i_vec_min, i_vec_max
       write(file_name,'(A,A,I0,A)')trim(adjustl(FILE_wf)),'wf',i_vec,'.bin'
       write(*,*) " Write wave functions (",i_vec,"-th state) "
       print *, file_name
-      open(10, file=trim(adjustl(file_name)), status='replace', action='write', form='unformatted')
-      call write_basis_records(10,dim)
-      write(10) psi(1:dim,i_vec)
-      close(10)
+      open(10, file=trim(adjustl(file_name)), status='replace', action='write', form='unformatted',iostat=ios)
+      if(ios/=0)error stop 'Cannot create wavefunction file'
+      call write_basis_records(10,dim,version)
+      if(version==3_index_int)then
+        do first=1_offset_int,int(dim,offset_int),int(checkpoint_chunk_entries,offset_int)
+          last=min(int(dim,offset_int),first+int(checkpoint_chunk_entries,offset_int)-1_offset_int)
+          write(10,iostat=ios)first,last,psi(first:last,i_vec)
+          if(ios/=0)error stop 'Cannot write wavefunction coefficient chunk'
+        end do
+        write(10,iostat=ios)wavefunction_end_v3
+      else
+        write(10,iostat=ios)psi(1:dim,i_vec)
+      end if
+      if(ios/=0)error stop 'Cannot finish wavefunction coefficient record'
+      close(10,iostat=ios)
+      if(ios/=0)error stop 'Cannot close wavefunction file'
     end do
 
     call write_basis_provenance(dim)
@@ -416,26 +660,63 @@ contains
     return
   end subroutine write_wf
 
-  subroutine read_wf(dim,i_vec_min, i_vec_max,NOE) 
+  subroutine read_wf(dim,i_vec_min, i_vec_max,NOE,other_payload_bytes)
     integer,intent(in)::dim
     integer,intent(in)::i_vec_min, i_vec_max
     integer,intent(in)::NOE
+    integer(offset_int), optional, intent(in) :: other_payload_bytes
     character(200)::file_name
     character(500)::file_name1
-    integer::i_vec, i,ios
+    integer(offset_int)::i_vec,i,first,last,saved_first,saved_last,vector_bytes,extra_bytes
+    integer::ios,istat
+    integer(index_int)::version,chunk
+    character(len=32)::end_tag
     real(8)::dummy
     logical :: legacy
     character(len=1) :: extra_byte
     if(re_wf /= 1) return
+    extra_bytes=0_offset_int
+    if(present(other_payload_bytes))extra_bytes=other_payload_bytes
 
-    allocate(psi(1:dim,i_vec_min:i_vec_max))
+    if(dim<1.or.i_vec_min<1.or.i_vec_max<i_vec_min.or.NOE<i_vec_max) &
+      error stop 'Invalid wavefunction dimensions or vector range'
+    vector_bytes=checked_offset_product(int(dim,offset_int), &
+      int(i_vec_max,offset_int)-int(i_vec_min,offset_int)+1_offset_int,'Restart vector count')
+    vector_bytes=checked_offset_product(vector_bytes,16_offset_int,'Restart vector bytes')
+    call require_memory_budget(checked_offset_add( &
+      checked_offset_add(resident_input_payload_bytes(),extra_bytes,'Restart resident arrays'),vector_bytes, &
+      'Restart resident payload'),'Wavefunction restart')
+    allocate(psi(1:dim,i_vec_min:i_vec_max),stat=istat)
+    call require_allocation(istat,'Wavefunction restart vectors')
     do i_vec=i_vec_min, i_vec_max
       write(file_name,'(A,A,I0,A)')trim(adjustl(FILE_wf)),'wf',i_vec,'.bin'
       write(*,*) " read wave functions (",i_vec,"-th state) "
       open(10, file=trim(adjustl(file_name)), status='old', action='read', form='unformatted')
-      call verify_wavefunction_provenance(10,dim,legacy)
-      read(10,iostat=ios) psi(1:dim,i_vec)
-      if(ios/=0)error stop 'Cannot read a complete wavefunction coefficient record'
+      call verify_wavefunction_provenance(10,dim,legacy,version,chunk,extra_bytes)
+      if(version==3_index_int)then
+        do first=1_offset_int,int(dim,offset_int),int(chunk,offset_int)
+          last=min(int(dim,offset_int),first+int(chunk,offset_int)-1_offset_int)
+          read(10,iostat=ios)saved_first,saved_last,psi(first:last,i_vec)
+          if(ios/=0)error stop 'Cannot read a complete wavefunction coefficient chunk'
+          if(saved_first/=first.or.saved_last/=last)error stop 'Wavefunction coefficient chunk order does not match'
+          backspace(10,iostat=ios)
+          if(ios/=0)error stop 'Cannot seek to wavefunction coefficient chunk'
+          read(10,iostat=ios)saved_first,saved_last,psi(first:last,i_vec),extra_byte
+          call checkpoint_record_probe(ios,'V3 coefficient chunk')
+        end do
+        read(10,iostat=ios)end_tag
+        if(ios/=0)error stop 'Missing wavefunction completion marker'
+        if(end_tag/=wavefunction_end_v3)error stop 'Invalid wavefunction completion marker'
+        backspace(10,iostat=ios)
+        if(ios/=0)error stop 'Cannot seek to wavefunction completion marker'
+        read(10,iostat=ios)end_tag,extra_byte
+        call checkpoint_record_probe(ios,'V3 completion marker')
+        read(10,iostat=ios)extra_byte
+        if(ios>=0)error stop 'Wavefunction V3 has unexpected trailing records'
+      else
+        read(10,iostat=ios)psi(1:dim,i_vec)
+        if(ios/=0)error stop 'Cannot read a complete wavefunction coefficient record'
+      end if
       if(legacy)then
         ! A damaged new header must not be mistaken for a short legacy vector.
         ! Require the first legacy record to have exactly dim complex values.
@@ -444,16 +725,23 @@ contains
         if(ios==0)error stop 'Untagged wavefunction record contains unexpected trailing bytes'
       end if
       close(10)
-      if(.not.all(real8_is_finite(real(psi(:,i_vec),8))).or. &
-        .not.all(real8_is_finite(aimag(psi(:,i_vec))))) &
-        error stop 'Saved wavefunction contains a nonfinite coefficient'
+      do i=1_offset_int,int(dim,offset_int)
+        if(.not.real8_is_finite(real(psi(i,i_vec),8)).or. &
+          .not.real8_is_finite(aimag(psi(i,i_vec)))) &
+          error stop 'Saved wavefunction contains a nonfinite coefficient'
+      end do
       write(*,*) "first wavefunction coefficients"
       write(*,*) psi(1:min(10,dim),i_vec)
       write(*,*) " finish reading wave function!"
     end do
 
     write(file_name1,'(A300,A10)')trim(adjustl(FILE_wf)),'energy.dat'
-    allocate(ene(1:NOE))
+    call require_memory_budget(checked_offset_add( &
+      checked_offset_add(resident_input_payload_bytes(),extra_bytes,'Restart resident arrays'), &
+      checked_offset_product(int(NOE,offset_int),8_offset_int,'Restart eigenvalues'), &
+      'Restart eigenvalue allocation peak'),'Restart eigenvalues')
+    allocate(ene(1:NOE),stat=istat)
+    call require_allocation(istat,'Restart eigenvalues')
     ene(1:NOE)=0.0d0
     open(10, file=trim(adjustl(file_name1)),status='old')
     do i=1, NOE

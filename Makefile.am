@@ -34,6 +34,7 @@ EXTRA_DIST = \
   docs/development/lazy-matvec-scratch-main.md \
   docs/development/typed-blas-lapack-main.md \
   docs/development/integer-kinds.md \
+  docs/development/near-int32-capacity.md \
   docs/development/presto-capacity.md \
   docs/examples/chain.md \
   docs/examples/cubic.md \
