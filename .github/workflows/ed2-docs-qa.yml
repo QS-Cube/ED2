@@ -112,6 +112,7 @@ jobs:
           python scripts/evidence/build_figures.py \
             --input docs/vp/data/capacity-node384-20261207.json \
             --input docs/vp/data/lex-capacity-node384-20261207.json \
+            --input docs/vp/data/lex-scaleup-node384-20261207.json \
             --out "$RUNNER_TEMP/ed2-evidence-figures"
       - name: Preserve the exact generated figures, data and provenance
         if: always()
