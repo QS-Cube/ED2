@@ -7,8 +7,8 @@ symmetry group can decrease total time while reducing the work
 available to each thread. This is a benefit of symmetry reduction,
 not necessarily an improvement in strong-scaling efficiency.
 
-This page describes the scaling experiment design and analytical
-workload sizes. It does not report new measured speedups. Use the
+This page describes scaling experiment design, analytical workload sizes,
+and separately qualified historical whole-process and fixed-CSR timings. Use the
 [performance methodology](benchmark-methodology.md) for numerical
 eligibility, timing definitions and repeat statistics.
 
@@ -300,3 +300,94 @@ with serial preparation; cache preparation decreases more strongly.
 These are whole-process timings, not steady-state Hx throughput.
 Do not combine them with the later four-flip Hx campaign or job 31789.
 The sampled optimum is not a universal optimal thread count.
+
+## Fixed-CSR action measurements and reference stability
+
+The four-spin-flip, zero-momentum, trivial full-octahedral cubic fixture
+is distinct from the historical three-flip whole-process timings above.
+Job 31802 used the frozen numerical source
+`138162edcf22b88eb997201a97bd1e86f2555327`, direct-spool CSR and a
+96-worker build on PRESTO node02 (two 48-core Xeon Platinum 9242
+sockets, four NUMA nodes). It retained one CSR per process and varied
+the actual action team; all six independent builds passed the numerical
+checks. Of 60 visits, 56 qualified (five blocks per visit, duration
+at least 0.25 s, maximum/minimum action time at most 1.15).
+No eigensolve was timed.
+
+| L | Reduced dimension | Retained records | Fastest eligible median in sampled grid |
+| ---: | ---: | ---: | --- |
+| 8 | 125820 | 3126102 | 0.300 ms (64 workers) |
+| 10 | 901044 | 22456558 | 2.086 ms (96 workers) |
+
+The one-thread visit medians for L=10 were 100.167 ms (excluded),
+175.493 ms, and 185.707 ms. A conditional median one-to-96 ratio is
+not a globally reproducible strong-scaling result. A post hoc
+eight-thread diagnostic gave median within-build 8-to-96 ratios
+2.510 (L=8) and 6.723 (L=10), three eligible pairs each; this
+does not remove the between-build variation. The original 31802
+archive is identified in the [confirmation provenance](data/hxbracket-31838-provenance.json);
+its full raw records are retained separately, not replicated here.
+
+### Bracketing confirmation (job 31838)
+
+For L=10, the separate predeclared confirmation used three independent
+96-worker CSR builds, with recorded proof hashes matching the three
+earlier L=10 builds. It bracketed target teams 32, 64 and 96 by
+one- and eight-thread visits, counterbalancing visit order.
+Each visit used at least 2 s stabilization and adaptive calibration,
+then five timed blocks with a one-second duration floor and the same
+1.15 spread threshold. A reference pair qualifies only when both
+visits pass and their time ratio is at most 1.15. Its reference is
+the geometric mean of those visit medians.
+
+| Target team | Build 1 (ms) | Build 2 (ms) | Build 3 (ms) | Median (ms) |
+| ---: | ---: | ---: | ---: | ---: |
+| 32 | 6.685 | 3.920 | 4.325 | 4.325 |
+| 64 | 4.153 | 2.438 | 4.166 | 4.153 |
+| 96 | 1.983 | 2.112 | 6.249 | 2.112 |
+
+All nine target visits passed. Overall, 224/225 blocks satisfy the
+duration floor, 44/45 visits qualify, and 12/18 reference-target
+pairs qualify. The sole excluded visit is build 2, visit 7 (eight
+workers, spread 1.574 and shortest block 0.9553 s).
+
+| Reference team | Eligible brackets | Spread of eligible reference values | Global reproducibility |
+| ---: | ---: | ---: | --- |
+| 1 | 7/9 | 1.1752 | FAIL |
+| 8 | 5/9 | 1.0358 | FAIL |
+
+The global gate requires all nine anchor brackets and spread at most
+1.15 across their geometric means. Both fail; the smaller spread of
+the incomplete eight-thread subset does not establish reproducibility.
+Do not combine these campaigns into one normalized scaling curve.
+
+### NUMA residency observation
+
+For each build the retained largest anonymous VMA contains
+109,652 pages of 4 KiB each (approximately 428 MiB).
+In build 1 the recorded page counts on nodes 0–3 change from
+(26623, 28160, 27136, 27733) after construction to
+(109652, 0, 0, 0) after the first one-thread visit. Subsequent
+visits show redistribution. The median for that one-thread visit
+is 99.341 ms, versus 181.439 ms at the next one-thread visit.
+Page residency can therefore change even when the CSR is retained.
+These snapshots do not identify individual arrays, measure migration
+costs or DRAM traffic, or establish that NUMA causes every timing
+difference. They bracket the complete visit, including stabilization
+and calibration. A further controlled placement experiment would
+be a new protocol, not a repaired reference for either existing run.
+
+The reviewed confirmation records are the [45 visits](data/hxbracket-31838-timings.csv),
+[225 blocks](data/hxbracket-31838-timing-blocks.csv),
+[18 brackets](data/hxbracket-31838-brackets.csv) and
+[93 VMA observations](data/hxbracket-31838-numa-residency.csv).
+The original source, archive and kit identities and limitations are
+in the [provenance record](data/hxbracket-31838-provenance.json).
+Recheck the retained tables with:
+
+```bash
+python3 scripts/evidence/check_hxbracket_31838.py
+```
+
+A successful checker run preserves both failed global anchor gates.
+It is a table audit, not a rerun of the native benchmark.

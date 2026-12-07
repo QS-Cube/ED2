@@ -139,3 +139,7 @@ provenance. For future timing studies, retain the broader requirements in the
 ## Current-source cache benchmark
 
 Job 31789 uses a separate reviewed CSV schema. See [the cache results](wk_dim_scaling.md) for its timing and physics scope. Run `python3 scripts/evidence/check_wkdim_31789.py` to recheck the 30 trial rows, 90 timing blocks, paired summary, and hashes of the two reviewed manuscript SVGs. This does not rerun the native benchmark or regenerate the SVGs.
+
+## Fixed-CSR reference confirmation
+
+The separate [OpenMP confirmation](openmp-scaling.md#bracketing-confirmation-job-31838) retains all 45 visits, 225 blocks, 18 brackets and 93 VMA observations. Run `python3 scripts/evidence/check_hxbracket_31838.py` to reproduce its timing eligibility and residency checks. Both global reference gates fail; a passing table audit does not qualify a normalized strong-scaling curve. The retained tables are separate from the capacity figure pipeline.
