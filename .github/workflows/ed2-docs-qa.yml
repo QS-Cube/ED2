@@ -111,6 +111,8 @@ jobs:
         run: python3 scripts/evidence/check_wkdim_31789.py
       - name: Validate audited V4/V5 retained trials and paired statistics
         run: python3 scripts/evidence/check_basis_v5_summary.py
+      - name: Recheck Hx reference eligibility and retained NUMA observations
+        run: python3 scripts/evidence/check_hxbracket_31838.py
       - name: Rebuild all figures from recorded inputs
         run: |
           python scripts/evidence/build_figures.py \

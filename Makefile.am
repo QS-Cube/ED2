@@ -77,6 +77,12 @@ EXTRA_DIST = \
   docs/vp/data/basis-v5-31553-paired.csv \
   docs/vp/data/basis-v5-31552-31554-provenance.json \
   scripts/evidence/check_basis_v5_summary.py \
+  docs/vp/data/hxbracket-31838-brackets.csv \
+  docs/vp/data/hxbracket-31838-numa-residency.csv \
+  docs/vp/data/hxbracket-31838-timing-blocks.csv \
+  docs/vp/data/hxbracket-31838-timings.csv \
+  docs/vp/data/hxbracket-31838-provenance.json \
+  scripts/evidence/check_hxbracket_31838.py \
   docs/vp/basis-construction.md \
   docs/vp/hamiltonian-caching.md \
   docs/vp/openmp-scaling.md \
