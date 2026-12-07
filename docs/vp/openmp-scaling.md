@@ -259,3 +259,44 @@ aggregation provenance should be added as measured curves.
 Do not present a planned PRESTO job, a small arithmetic
 boundary check or synthetic allocated CSR test as a completed
 large spin-model scaling experiment.
+
+## Audited PRESTO v5 scaling
+
+Job 31554 reports three timed samples in each of 30 conditions on the
+1728-site (L=12), three-flip cubic fixture at R momentum, using the earlier
+v5 version. The [run records](data/basis-v5-31554-runs.csv),
+[summary](data/basis-v5-31552-31554-summary.csv) and
+[archive review receipt](data/basis-v5-31552-31554-provenance.json)
+are retained after re-audit. All 120 production records (including 30
+warmups) passed. Actual teams equal requested counts; separate placement
+probes passed. Each speedup is the ratio of the one-thread median and
+the corresponding same-sector median, not a paired speedup.
+
+| Threads (actual) | Translation wall (s) | Speedup | Reflection wall (s) | Speedup | Full O_h wall (s) | Speedup |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 24.2643 | 1.00 | 3.7700 | 1.00 | 1.3184 | 1.00 |
+| 2 | 12.5649 | 1.93 | 2.0321 | 1.86 | 0.7223 | 1.83 |
+| 4 | 6.6840 | 3.63 | 1.0743 | 3.51 | 0.4117 | 3.20 |
+| 8 | 3.4798 | 6.97 | 0.5845 | 6.45 | 0.2490 | 5.29 |
+| 16 | 1.9345 | 12.54 | 0.3461 | 10.89 | 0.1698 | 7.77 |
+| 24 | 1.5402 | 15.75 | 0.2858 | 13.19 | 0.1515 | 8.70 |
+| 32 | 1.3144 | 18.46 | 0.2525 | 14.93 | 0.1389 | 9.49 |
+| 48 | 1.0483 | 23.15 | 0.2248 | 16.77 | 0.1321 | 9.98 |
+| 64 | 0.9022 | 26.89 | 0.2044 | 18.45 | 0.1286 | 10.25 |
+| 96 | 0.7848 | 30.92 | 0.2122 | 17.77 | 0.1380 | 9.55 |
+
+The best observed median times among sampled points are at 96 threads
+(translation; 30.92-fold), 64 (reflections; 18.45-fold) and 64 (full
+O_h; 10.25-fold). At 96 threads, corresponding efficiencies
+are 32.2%, 18.5%, and 9.95%. Actual team sizes were checked in every
+trial; the placement probes verified distinct core places and CPUs.
+The campaign uses close binding, one BLAS worker and a thread-dependent
+actual enumeration chunk. See the [matched-version protocol](basis-construction.md#audited-presto-v4v5-comparison).
+
+The smaller reduced spaces finish sooner despite lower within-sector
+efficiency. Cross-sector time ratios are symmetry-reduction comparisons,
+not thread speedups. Setup varies little with thread count, consistent
+with serial preparation; cache preparation decreases more strongly.
+These are whole-process timings, not steady-state Hx throughput.
+Do not combine them with the later four-flip Hx campaign or job 31789.
+The sampled optimum is not a universal optimal thread count.

@@ -208,3 +208,59 @@ establish performance of a later capacity-enabled build or a tagged
 release. New local or PRESTO timing figures should be added only after
 the source and individual runs have been reconciled with the numerical
 audit, with the complete eligible comparison set retained.
+
+## Audited PRESTO v4/v5 comparison
+
+The recovered original archive for jobs 31552–31554 was re-audited.
+All 264 records passed (72 small numerical gates, 48 warmups and 144
+timed production samples). The original analyzer reproduced all 15
+analysis files byte for byte; the additional review checked 3,960 input
+and output digests, 15 OpenMP placement probes, source archives and build
+receipts. See the [archive review receipt](data/basis-v5-31552-31554-provenance.json),
+[trial records](data/basis-v5-31553-runs.csv),
+[paired ratios](data/basis-v5-31553-paired.csv), and
+[combined summary](data/basis-v5-31552-31554-summary.csv).
+These are historical development-source comparisons, not measurements of
+the later frozen candidate.
+
+Job 31553 uses the periodic 1728-site ($L=12$) cubic Heisenberg fixture,
+three spin flips, momentum $R=(\pi,\pi,\pi)$ and 96 actual OpenMP
+threads. The raw dimension is 858,470,976. The lex convention and the
+projected raw Marshall-sign initial state match between builds.
+The frozen v4 and v5 source archives differ in normal Fortran source
+only in `source/lex_symmetry.f90` (see [PR #45](https://github.com/ueda1984/ED2/pull/45)).
+Both disposable builds carry the same timing instrumentation and fixed
+initial-state modification. Measurements were made on PRESTO node03
+(two 48-core Xeon Platinum 9242 sockets, four NUMA nodes), GNU Fortran
+8.5.0, `-O2 -fopenmp`, core places, close binding and one OpenBLAS
+worker. Each new process includes cold group preparation. One warmup is
+excluded from the three timed repetitions of each configuration.
+
+| Group | D | v4 setup (ms) | v5 setup (ms) | Paired setup speedup | Paired basis speedup | Paired wall speedup |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Translations | 496809 | 57.167 | 22.002 | 2.618 | 1.773 | 1.009 |
+| Translations + reflections | 68061 | 82.745 | 28.955 | 2.858 | 2.568 | 1.301 |
+| Translations + full O_h | 12010 | 116.355 | 41.354 | 2.813 | 2.368 | 1.515 |
+
+Absolute times are separate medians; speedups are medians of three
+matched repetition ratios, not ratios of those medians. The measured
+basis phase is the interval from input completion to basis completion
+(the parser differences successive cumulative phase markers).
+All 18 timed production records of job 31553 have 35 Lanczos steps,
+and each matched v4/v5 energy agrees exactly. Across the full campaign
+the maximum recorded residual is $5.091\times10^{-7}J$.
+
+In the translation-only case the overall time changes little despite
+faster preparation (paired wall ratios 0.943–1.057). For the full-O_h
+case the wall median changes from 207.832 to 134.970 ms; paired wall
+ratios span 1.498–1.544. Enumeration medians do not improve in every
+sector. These results establish faster group preparation in this fixture,
+not universal speedups across stages or workloads.
+See [within-sector thread scaling](openmp-scaling.md#audited-presto-v5-scaling).
+
+The raw archive is identified by its SHA-256 in the receipt. The retained
+run tables support numerical and statistical rechecks with
+`python3 scripts/evidence/check_basis_v5_summary.py`.
+This checker is not a new raw archive replay. Final eigenvectors and
+solver executables were not retained; residuals and executable identities
+are recorded native results and verified digest receipts.
