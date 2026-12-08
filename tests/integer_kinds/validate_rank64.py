@@ -447,6 +447,19 @@ def main():
             require(scalar(log, 'NARROW') == value, 'Valid checked narrowing changed its value')
             record['value'] = value
             report['guards'].append(record)
+        # rank_driver initializes the input spin/capacity and six identity
+        # maps, but no phase table. For NOS=8,NODmax=3 their 312 bytes
+        # plus two live 320-byte counting tables require exactly 952 bytes.
+        # This count-only probe does not allocate a reduced basis or solver.
+        count_budget = 12 * 8 + 6 * 4 * (8 + 1) + 2 * 8 * (8 + 2) * (3 + 1)
+        log, record = run(exe, 'count', '8 3\n', out / 'count_budget_exact',
+            extra={'ED2_MEMORY_LIMIT_BYTES': str(count_budget)})
+        require(scalar(log, 'RAW_COUNT') == 56, 'Exact counting budget changed the raw count')
+        report['guards'].append(record)
+        _, record = run(exe, 'count', '8 3\n', out / 'count_budget_one_byte_short',
+            extra={'ED2_MEMORY_LIMIT_BYTES': str(count_budget - 1)},
+            reject='Basis initial counting table allocation: modeled array payload')
+        report['guards'].append(record)
         failures = [
             ('count_overflow_16176_5', 'count', '16176 5\n',
              'Basis counting table exceeds the int64 range', None),

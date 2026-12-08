@@ -123,7 +123,13 @@ dimension from a particle count or changes compiler integer defaults.
 `ED2_MEMORY_LIMIT_BYTES` is an optional positive decimal int64 byte budget.
 Before major cache, solver and restart allocations, ED2 checks the
 explicitly modeled simultaneous array payload and gives a diagnostic when
-that payload exceeds the budget. The two-pass basis builder checks its final
+that payload exceeds the budget. The initial exact and temporary
+combinatorial counting tables are checked before allocation, as is the
+cumulative table together with the retained exact table. Each table contains
+`(NOS+2)*(NODmax+1)` int64 entries; the two named live tables therefore
+require `16*(NOS+2)*(NODmax+1)` bytes in addition to resident input/tables.
+Compiler-generated temporaries (including any required transpose temporary)
+are not included in this explicit payload. The two-pass basis builder checks its final
 arrays together with known resident input and basis tables, and the lex
 candidate counting table is checked before allocation. Solvers include their
 returned vectors, Krylov/restart work arrays, resident input/cache storage
