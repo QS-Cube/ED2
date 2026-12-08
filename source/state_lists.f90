@@ -46,7 +46,7 @@ module state_lists
   logical, private, save :: basis_lex_enabled = .false.
   private :: lex_environment_limit
   private :: allocate_lists_omp_SQ_lex, lex_candidate_tables, lex_candidate_unrank, lex_candidate_next
-  private :: checked_basis_sum, sort_basis_pairs, basis_two_pass_scan, basis_two_pass_tables
+  private :: checked_basis_sum, counting_table_bytes, sort_basis_pairs, basis_two_pass_scan, basis_two_pass_tables
   private :: allocate_lists_two_pass, basis_build_two_pass, basis_storage_guard, basis_resident_payload_bytes
   private :: list_fly_32, list_fly_64, checkstate_SQ_32, checkstate_SQ_64
   private :: representative_SQ_32, representative_SQ_64
@@ -78,6 +78,18 @@ contains
     if(left>huge(left)-right)error stop 'Basis counting table exceeds the int64 range'
     total=left+right
   end function checked_basis_sum
+
+  function counting_table_bytes(nsites,number) result(bytes)
+    integer, intent(in) :: nsites,number
+    integer(int64) :: bytes,entries
+    ! The existing table loops use default INTEGER and their terminal
+    ! increments must fit as well as the actual array bounds.
+    if(nsites<0.or.nsites>huge(nsites)-2.or.number<0.or.number==huge(number)) &
+      error stop 'Basis counting table extents exceed supported index range'
+    entries=checked_offset_product(int(nsites,int64)+2_int64,int(number,int64)+1_int64, &
+      'Basis counting table entries')
+    bytes=checked_offset_product(entries,8_int64,'Basis counting table bytes')
+  end function counting_table_bytes
 
   integer(int64) function lex_environment_limit(name,default_value,maximum) result(value)
     character(len=*), intent(in) :: name
@@ -794,10 +806,16 @@ contains
 
   subroutine get_cum_ltd_rep_combination(NOS,NODmax,NODmin,m) 
     integer, intent(in) :: NOS, NODmax, NODmin, m(NOS)
-    integer :: i, j, dN
+    integer :: i, j, dN, istat
+    integer(int64) :: table_bytes
     dN = NODmax-NODmin
+    table_bytes=counting_table_bytes(NOS,NODmax)
     call get_ltd_rep_combination(NOS,NODmax,m)
-    allocate(cum_ltd_rep_combination(0:NOS+1,0:NODmax))
+    ! The exact table remains live after the temporary DP table is freed.
+    call require_memory_budget(checked_offset_add(basis_resident_payload_bytes(),table_bytes, &
+      'Basis cumulative counting payload'),'Basis cumulative counting table allocation')
+    allocate(cum_ltd_rep_combination(0:NOS+1,0:NODmax),stat=istat)
+    call require_allocation(istat,'Basis cumulative counting table')
     cum_ltd_rep_combination(:,:) = 0
     if(NODmin == 0)then
       j = 0
@@ -828,10 +846,17 @@ contains
 
   subroutine get_ltd_rep_combination(NOS,NODmax,m) 
     integer, intent(in) :: NOS, NODmax, m(NOS)
-    integer :: i, j
+    integer :: i, j, istat
+    integer(int64) :: table_bytes,planned_bytes
     integer(int64), allocatable :: dp(:,:)
-    allocate(ltd_rep_combination(0:NOS+1,0:NODmax))
-    allocate(dp(0:NODmax,0:NOS+1))
+    table_bytes=counting_table_bytes(NOS,NODmax)
+    planned_bytes=checked_offset_product(2_int64,table_bytes,'Basis exact and temporary counting tables')
+    planned_bytes=checked_offset_add(basis_resident_payload_bytes(),planned_bytes,'Basis initial counting payload')
+    call require_memory_budget(planned_bytes,'Basis initial counting table allocation')
+    allocate(ltd_rep_combination(0:NOS+1,0:NODmax),stat=istat)
+    call require_allocation(istat,'Basis exact counting table')
+    allocate(dp(0:NODmax,0:NOS+1),stat=istat)
+    call require_allocation(istat,'Basis temporary counting table')
     dp(:,:) = 0
     dp(0,:) = 1
     do i = 1, NOS
