@@ -82,7 +82,8 @@ python3 -B tests/release_archive_preflight.py \
 The versioned source archive and SHA-256 manifest must match the *final
 tagged commit*. GitHub automatic source snapshots are not substitutes
 for the separately tested Autotools source archive. See
-[CITATION.cff](CITATION.cff) for the approved version/date; use a Zenodo
+[CITATION.cff](CITATION.cff) for the approved version and, once fixed, the
+actual publication date; use a Zenodo
 DOI or CPC article DOI **only after it is actually issued**.
 
 ## Historical program materials

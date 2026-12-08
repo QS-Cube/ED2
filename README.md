@@ -192,7 +192,8 @@ and reference-check results. Consult
 [release qualification](docs/reference/release-qualification.md), and
 [CITATION.cff](CITATION.cff). Until a versioned archival DOI is available, cite
 the repository with the full commit hash used for the calculation. The first approved software version is `v1.0.0`; `CITATION.cff` records
-the version and the agreed publication date. These fields alone do **not**
+the version. An unpublished candidate omits `date-released`; add the actual
+publication date for the final reviewed release. These fields alone do **not**
 prove that a Git tag or GitHub Release has actually been issued. Check the
 [tags](https://github.com/QS-Cube/ED2/tags) and
 [releases](https://github.com/QS-Cube/ED2/releases), and confirm the tag's
