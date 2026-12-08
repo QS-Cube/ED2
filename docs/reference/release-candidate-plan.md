@@ -188,6 +188,36 @@ rights and publication approval remain separate. See also the
 This procedure adds no new performance measurement and does not require
 publishing a provisional tag.
 
+## Preserve historical reference ancestry during integration
+
+Native cross-build validation uses immutable historical Git objects, not
+merely the current file tree. At the development snapshot
+`c9a3dc2d76cdd229ff6ab5b0b1e1ed8ddf7fa56e`, all seven reference commits
+below were verified to be ancestors of that snapshot (the comparison merge
+base was the reference itself and the number of commits behind was zero).
+
+| Reference commit | Validation scope |
+| --- | --- |
+| `2e2fad6d45b8d8dc6be72981d9f7abb526192112` | Pre-hot-path CSR source |
+| `3ab1e0cb9cc68cfeb91fcebcc6d10420c3236ab2` | Pre-row-refactor native source |
+| `8a5ebf26f40658ea7e6656d57b26e450c2bed336` | Frozen basis V3 |
+| `d5c8518d8d5347332e16c0d135902507dab6423f` | Frozen basis V4 |
+| `924f181677146b1f533a86a2c45b64cd14e9eb10` | Frozen capacity main |
+| `d5e4b5f55725987424dba0a311e8138bbb8ee523` | Frozen lex-capacity main |
+| `c1ba7585b8479be6b0698cc1f55f3f8d7d473d11` | Frozen scaleup reproduction |
+
+The Direct CSR workflow obtains its two reference worktrees from the
+candidate's own full Git history, verifies the reference commit and tree
+IDs and records a checkout receipt. It does not clone a development fork.
+Preserve this ancestry through an authorized merge or fast-forward of the
+reviewed history; a squash or rewritten-history integration can lose the
+required commit objects even with identical final files. Do not substitute
+an unreviewed reference to obtain a successful check. Recheck the actual
+integration candidate and the other historical-worktree workflows before
+qualifying the official repository. A standalone source archive supports
+ordinary builds and the included native tests; it is not a Git history
+archive and cannot by itself supply these historical cross-build objects.
+
 ## Integration and publication remain separate actions
 
 The development fork can hold the reviewed candidate, exact artifacts and
