@@ -97,12 +97,11 @@ The artifact SHA-256 values reported by the GitHub Actions API on
 - GNU 14: `59f440c56242e3c385a7138017c5097bc4cbab0e3e06f3b43ad941971dad`
 - Intel ifx: `b6caf3d8d36b47a5b27af2d427bfe0f5c685087b844c3442287b2c5ed04ae94a`
 
-These are server-reported artifact digests, not independent local rehashes.
-The retained CI logs support the summary; the artifact ZIP contents have
-not been independently downloaded and re-audited for this documentation
-update. CI artifacts are time-limited; preserve the logs and artifacts
-in the publication evidence archive before expiry. The independent test
-itself is included in the distributable source and can be rerun:
+These digests were initially recorded from the server and have now been
+independently verified against all three downloaded, unmodified ZIP
+files. See the offline archive audit below for the separate checkpoint
+readback evidence. The native test itself is included in the distributable
+source and can be rerun:
 
 ```bash
 python3 -B tests/audit_pointgroup_spectra.py \
@@ -111,6 +110,56 @@ python3 -B tests/audit_pointgroup_spectra.py \
 
 Use a fresh output directory, NumPy and the native executable built
 from the intended checkout.
+
+### Independent offline archive and checkpoint audit (8 December 2026)
+
+A second audit downloaded all three Actions artifact ZIPs, recomputed
+their whole-file SHA-256 values and matched them exactly against the
+server-reported values above. All 20,097 ZIP member CRCs passed.
+The separate audit program used breadth-first generator closure and
+signed-orbit traversal, an independently assembled SciPy sparse XXZ
+Hamiltonian, and a separate binary record reader; it did not call the
+CI audit implementation or the ED2 executable. It checked the declared
+physical geometry and site maps against the retained input decks,
+rehashed every declared point-group input, recomputed the character
+trace and representative metadata, and expanded every saved coefficient
+vector into the original fixed-population space.
+
+| Backend | Native checkpoint vectors read | Input digests checked | Maximum dense residual | Maximum iterative residual |
+| --- | ---: | ---: | ---: | ---: |
+| GNU 13 | 1292 | 1236 | 1.797052957135242e-14 | 9.524520512094286e-9 |
+| GNU 14 | 1292 | 1236 | 1.797052957135242e-14 | 1.5156818316966604e-8 |
+| Intel ifx | 1292 | 1236 | 1.4446308015113663e-14 | 1.4077084150974078e-8 |
+
+All 444 retained outcomes and 84 spectral decompositions passed readback
+checks, including the 12 recorded empty-sector rejections with the
+expected diagnostic and absence of eigenvalue, observable and checkpoint
+outputs. The largest difference between a separately recomputed residual
+and the stored CI residual is 1.3015095541041619e-15. The largest
+independent eigenvalue error is 3.019806626980426e-14, and the largest
+orthogonality error is 2.0022613154653318e-13. The small differences from
+the preceding native CI residual summaries reflect independent arithmetic.
+
+The audit used NumPy 2.3.5 and SciPy 1.17.0. The separately retained
+publication evidence bundle contains the three original ZIPs, the
+offline Python program, per-run JSON, instructions and SHA-256 list.
+It has not been uploaded as a versioned software release or assigned a DOI.
+
+| Separately retained file | SHA-256 |
+| --- | --- |
+| `ED2_pr83_audit.py` | `6231fd1c03aae1f81f4e66009953f75eb88eebf373f0066c885c08e897f247c3` |
+| `ED2_pr83_audit.json` | `5af71cbf5cc612880e557f129a1a729e84b1048d06d3048329bf81d58173bcfe` |
+| `ED2_PR83_independent_evidence_20261208.zip` | `02ca541801cc2122f1fa390b5146b144783732a9f0eaaca9f5b5d122fb76e02c` |
+
+The original tested QS3ED2 executable bytes are absent from these three
+artifacts. Their reported executable digests remain receipts, not
+independently rehashed binaries. This was a readback audit, not a new
+native execution or build. The empty-sector return codes are recorded
+CI outcomes, not newly observed process exits. The semantic audit is
+limited to the little-group subtree; CRC verification of unrelated
+artifact members does not certify the other tests. No new performance
+or worker-placement claim follows. Preserve the bundle outside
+time-limited Actions storage for publication.
 
 ### Relationship to PRESTO performance measurements
 
