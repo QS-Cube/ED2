@@ -174,7 +174,8 @@ def check_metadata(request, workflow, run, job_response, artifact_response):
                 arun["head_repository_id"] == run["head_repository"]["id"],
                 "Wrong artifact run/repository: " + artifact_name)
         require(positive_int(artifact["id"]) and positive_int(artifact["size_in_bytes"]) and
-                artifact["expired"] is False and re.fullmatch(r"sha256:[0-9a-f]{64}", artifact["digest"]),
+                artifact["expired"] is False and isinstance(artifact.get("digest"), str) and
+                re.fullmatch(r"sha256:[0-9a-f]{64}", artifact["digest"]),
                 "Unavailable/undigested artifact: " + artifact_name)
     return jobs, artifacts
 
