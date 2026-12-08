@@ -39,12 +39,15 @@ class ReleaseMetadataTests(unittest.TestCase):
 
     def test_checked_out_release_tag_metadata_if_versioned(self):
         # Tag-mode qualification must be tested against the actual checkout,
-        # not only synthetic CFF fixtures. Development/candidate branches
-        # without a release date are intentionally exempt from tag mode.
+        # not only synthetic CFF fixtures. An actual unpublished checkout
+        # must reject tag mode rather than merely skipping the check.
         checkout = HERE.parent
         current = metadata.validate(checkout, None)
         if current["mode"] != "versioned_metadata":
-            self.skipTest("Full version/date metadata not yet present")
+            tag = "v" + current.get("version", current.get("autotools_package_version", "1.0.0"))
+            with self.assertRaises(ValueError):
+                metadata.validate(checkout, tag)
+            return
         tag = "v" + current["version"]
         tagged = metadata.validate(checkout, tag)
         self.assertEqual(tagged["mode"], "tag_metadata")

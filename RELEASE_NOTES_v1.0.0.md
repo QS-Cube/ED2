@@ -26,6 +26,15 @@ optional complex-CSR/partial-cache Hamiltonian actions.
   `ex9` reproduction with one energy, 1000 magnetizations and nine
   two-body correlations in each output format. The Ubuntu/Debian full
   runs use the same algorithm, not independent numerical implementations.
+  PRESTO job 31877 reproduced the full example at the unpublished fork
+  commit `954e3e20cdf36a0737915d773a043842bf4d7e70` with GNU Fortran 8.5.0,
+  16 configured OpenMP threads and one configured BLAS worker. The
+  independent Burnside count gives 23,719 symmetry representatives;
+  the complete local and both correlation tables passed their checks.
+  This is evidence for that snapshot, not for the eventual release SHA.
+- Source-pinned PRESTO configuration, basis, cache, H-action and capacity
+  measurements with distinct timing scopes and explicit qualification
+  limits; see the [benchmark methodology](docs/vp/benchmark-methodology.md).
 
 See [compiler validation](docs/reference/backend-validation.md) and
 [release qualification](docs/reference/release-qualification.md) for exact
