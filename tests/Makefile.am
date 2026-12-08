@@ -88,6 +88,8 @@ EXTRA_DIST = test_ex1.sh test_common.sh \
              docs_qa/check_browser.py \
              docs_qa/check_site.py \
              docs_qa/site_contract.py \
+             docs_qa/candidate_ci_receipt.py \
+             docs_qa/test_candidate_ci_receipt.py \
              docs_qa/test_site_links.py \
              test_evidence_pipeline.py
 

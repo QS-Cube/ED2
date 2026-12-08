@@ -175,6 +175,16 @@ the evidence against the new immutable checkout before publication. If an
 identical qualified tree later receives a different integration commit,
 record that distinction and run the final commit-bound checks again.
 
+The read-only candidate CI receipt collector and offline audit
+checks the eight explicit workflow IDs, their 15 required jobs and 15
+artifacts, first checkout SHAs and upload identities. It rehashes original
+ZIPs and checks the source-distribution and ex9 internal receipts against
+the locally available candidate Git tree. The tool requires a fresh
+successful first manual-dispatch attempt for each workflow and never
+declares a release qualified. Preserve and inspect the complete evidence;
+rights and publication approval remain separate. See also the
+[collector instructions in the source tree](https://github.com/ueda1984/ED2/blob/main/tests/docs_qa/README.md#frozen-candidate-ci-receipt-collection-and-offline-readback).
+
 This procedure adds no new performance measurement and does not require
 publishing a provisional tag.
 
