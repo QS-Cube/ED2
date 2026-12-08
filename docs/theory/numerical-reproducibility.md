@@ -212,6 +212,12 @@ particular executable has passed it.
 | Integer and storage boundaries | `tests/integer_kinds/validate_rank64.py` and `validate_cache_bounds.py` | Rank/count checks, explicit rejection and small shifted-offset addressing tests |
 | Large calculation | Full example or physical capacity run | Only the actual model, allocation, kernel and phases completed in that run |
 
+The [8 December little-group qualification record](../reference/backend-validation.md#independent-little-group-qualification-8-december-2026)
+records 444 expected outcomes across three compiler backends, with
+independent raw-space residuals for every returned eigenvector in the
+tested sectors. It separates intentional empty-sector rejection from
+successful eigensolves and retains the exact source and CI identifiers.
+
 A bounds-checked execution at a large logical offset may require only
 a few allocated records; it is not a large-memory run. An analytic
 dimension estimate is not a native basis construction. An allocated
