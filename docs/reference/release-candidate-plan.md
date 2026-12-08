@@ -118,6 +118,66 @@ on an earlier commit or a successful documentation-only build cannot replace
 those backend results. Changes made after qualification require the affected
 checks on the new immutable candidate.
 
+## Explicitly qualify the final frozen checkout
+
+The regular pull-request and push workflows use path filters. A successful
+metadata-only or documentation-only change can therefore leave some native
+checks untriggered. In particular, the full ex9 workflow is not triggered
+by a change to `CITATION.cff` alone. A green PR is not a complete final
+qualification, and a PR merge checkout can have a different commit from
+the final integration checkout.
+
+After the license scope and publication date are resolved, freeze the
+candidate in a dedicated branch without publishing a version tag. Record
+the branch's full commit and tree IDs. Keep that branch unchanged while
+the final checks are run. The workflows available on the candidate include:
+
+| Workflow file under `.github/workflows/` | Evidence to review |
+| --- | --- |
+| `main-generic-csr.yml` | GNU 13/14 native physics, ABI and application regression |
+| `main-csr-direct.yml` | Direct CSR exactness and capacity-related regression |
+| `main-csr-release.yml` | Optional padded-cache release and coefficient-cache equivalence |
+| `certified-lex-basis.yml` | Certified lex basis, capacity and native physical checks |
+| `intel-oneapi-ifx-mkl.yml` | Intel ifx, LP64 oneMKL and native physics checks |
+| `ed2-docs-qa.yml` | Strict site, browser and retained-data/figure checks |
+| `release-readiness.yml` | Citation, archived ex9 fixture and standalone source archive |
+| `ex9-reproduction.yml` | Fresh complete native ex9, both correlation formats and source/build receipt |
+
+All eight support manual dispatch. Use the Actions interface (or the
+equivalent GitHub CLI commands) to run any missing workflow against the
+**frozen candidate branch**, not an unspecified default branch. For example,
+after setting `candidate_ref` to the reviewed existing branch and `repo`
+to the authorized repository:
+
+```bash
+git fetch origin "$candidate_ref"
+candidate_sha=$(git rev-parse FETCH_HEAD)
+candidate_tree=$(git rev-parse 'FETCH_HEAD^{tree}')
+printf '%s %s\n' "$candidate_sha" "$candidate_tree"
+
+gh workflow run ex9-reproduction.yml --repo "$repo" --ref "$candidate_ref"
+```
+
+Do not create `v1.0.0` merely to activate a tag-triggered workflow.
+Run the explicit tag-version metadata and archive checks in the preceding
+section before publication. The normal branch workflow may use the less
+strict candidate metadata mode.
+
+For each required workflow, retain the run ID, attempt, checkout SHA/tree,
+job conclusions, relevant logs and artifact digests. Verify the actual
+checkout against the recorded candidate, and reject missing, cancelled or
+failed jobs. Inspect the complete ex9 artifact and its native receipt,
+rather than relying on the workflow conclusion alone. Verify that the
+source archive's recorded commit and file manifest match the candidate.
+A workflow from an older SHA, an omitted workflow, or an unmatched archive
+does not qualify the final candidate. If the candidate changes, re-evaluate
+the evidence against the new immutable checkout before publication. If an
+identical qualified tree later receives a different integration commit,
+record that distinction and run the final commit-bound checks again.
+
+This procedure adds no new performance measurement and does not require
+publishing a provisional tag.
+
 ## Integration and publication remain separate actions
 
 The development fork can hold the reviewed candidate, exact artifacts and
