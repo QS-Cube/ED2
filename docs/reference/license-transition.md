@@ -133,6 +133,169 @@ The counts describe only the pinned baseline, not the tree containing this
 inventory or a future final candidate. Repeat the file and distribution
 comparison after any approved license or packaging change.
 
+## Independent source-archive and numerical provenance review (8 December 2026)
+
+The earlier inventory remains immutable. The more recent reviewed MIT
+baseline is fork main
+[`3d853fc8b352cc4200783a1e8a8dda3bec335c57`](https://github.com/ueda1984/ED2/commit/3d853fc8b352cc4200783a1e8a8dda3bec335c57).
+PR #85's distribution job
+[47992501785 / 147227856447](https://github.com/ueda1984/ED2/actions/runs/47992501785/job/147227856447)
+used checkout `670e0df2e22c1157556b8ec64ab0263a2eb36bb6`.
+Both commit objects identify tree `6e7fd4ed04f7d7de17531399e3177ff739811280`.
+The commits are distinct. Neither is a published release.
+
+Artifact 16136803849 was downloaded. Its ZIP CRCs, embedded tarball,
+and distribution manifest were checked offline using Python's standard
+library. Every declared input and generated file was rehashed, the
+regular-file path sets matched exactly, and all 25 executable paths
+matched the recorded manifest. There were 428 regular members and 46
+directory members, with no other member types.
+
+| Receipt | SHA-256 |
+| --- | --- |
+| Original Actions ZIP (`ED2-pr85-source-distribution.zip`) | `d3c440bf234279d9baa70a424ce2c9ed74c47ea284f4e882292cb3f77c6467ac` |
+| Embedded `qs3-ed2-1.0.0.tar.gz` | `c309c4f5e46e734bbcdbbc2e23a690deb7831d1a550aca49b5d94b2f2eb64939` |
+| Embedded `gnu-release-source-manifest.json` | `f83294c6a76054dc6e0b6aedd04d527b1fc0ba6f9d79ccad21aee4e5ac312b2a` |
+| Canonical declared-source path/mode/blob list | `d666b416d7d9009c41001057e77b9167952549061a3cd2e522904a601c7984d8` |
+
+The first digest matches the GitHub API's artifact digest. The last
+digest was computed independently from two sources: (1) the nontruncated
+Git tree of the reviewed baseline, selecting the 406 declared inputs in
+the earlier inventory plus the two newly distributed inputs (the
+inventory itself and `tests/audit_pointgroup_spectra.py`); (2) the
+actual archive bytes and executable bits of the 408 paths in the new
+manifest. Each sorted ASCII row is path, TAB, Git mode (100644 or
+100755), TAB, Git blob ID, LF. The archive's blob IDs were computed
+using Git's SHA-1 object framing: ASCII "blob ", decimal byte length,
+NUL, then the exact file bytes. The 408 rows (34,883 bytes) match by
+SHA-256. The generated build files are intentionally excluded from
+this Git blob comparison and were verified against the generated
+SHA-256 manifest instead.
+
+| Scope at the reviewed baseline | Regular files |
+| --- | ---: |
+| Tracked Git files | 501 |
+| Declared source inputs | 408 |
+| Generated build inputs | 20 |
+| Checked distribution | 428 |
+| Generated paths also tracked | 10 |
+| Tracked files outside the distribution | 83 |
+| Union of tracked and distributed paths | 511 |
+
+The downloaded tarball and its manifest are evidence of the prior
+development build, not a new native execution, a license grant, or the
+eventual distribution. Preserve them without regenerating or relabeling
+them. The root `LICENSE` and `CITATION.cff` Git blobs are still
+`a9daf81583335f6285e69fd8bf59bdefcc0855ea` and
+`03873e6b7ce480695e1ef56c98bbd87dd61f2f3e`; both were also rehashed
+from the archive. The citation metadata has no release date.
+
+### Upstream comparison and notice review
+
+The official upstream main observed during this review was
+`2bf0ea851170b4ec25b445d73cce07828005b862`. The fork was 95 commits
+ahead and zero behind. Comparing the two complete Git trees by path
+and blob ID gives:
+
+| Comparison with pinned upstream | Files |
+| --- | ---: |
+| Upstream tracked files | 350 |
+| Same path and blob | 296 |
+| Same path, changed blob | 54 |
+| Added paths | 151 |
+| Removed paths | 0 |
+
+Eight of the ten current numerical modules have an upstream path;
+`ed2_kinds.f90` and `lex_symmetry.f90` are new paths relative to
+this upstream snapshot. All eight existing numerical module blobs
+have changed. This comparison is not a determination of which
+individual lines are original, derived, or owned by any particular
+party.
+
+A full-text search of all ten archived numerical Fortran modules
+(7,206 lines), whose Git blob IDs match the reviewed baseline, found
+no copyright, license/licence, SPDX, "(c) 20xx", or "all rights
+reserved" markers. A separate case-insensitive screening of all 407
+UTF-8 declared inputs (one PNG excluded) for copyright, SPDX license
+identifier, all rights reserved, licensed under, permission granted,
+copied/adapted/derived from found six paths: the root license, the
+transition review, the little-group audit's explicit adaptation from
+historical PR #2, and three files mentioning derivation of data or
+diagnostics. This is a keyword screen, not a comprehensive
+third-party-origin or legal review; lack of a notice is not permission.
+
+The generated helpers `compile`, `depcomp`, `missing`, and
+`test-driver` contain FSF GPL-2-or-later terms with a specific
+Autoconf-distribution exception in their actual archived headers.
+`install-sh` contains the X Consortium permission notice.
+`aclocal.m4`, `configure`, and all eleven `Makefile.in` files
+carry FSF permission notices; `config.h.in` is generated and no
+separate notice was found in the inspected header. Retain their
+actual terms and exceptions. The 83 tracked-only paths, external
+dependencies, images, historical materials, and optional binary
+redistributions need separate scope review; this screening of the
+Autotools distribution does not clear them.
+
+### Numerical history: routes for authorization, not ownership findings
+
+The exact-path GitHub commit-history queries at the reviewed fork
+SHA returned fewer than 100 entries for every numerical module.
+The table records the returned entries attributed to the public
+linked accounts `QS-Cube` and `ueda1984`, and to the unlinked Git
+author string `h_ueda`. The counts are path-specific and may count
+the same commit in several rows. Git path history can simplify merges
+or omit earlier renamed paths; these are not exhaustive contributor
+or line-authorship counts. An account, author string, or apparent
+association does not establish identity or legal authority.
+
+| Numerical file in source/ | Upstream path | QS-Cube | ueda1984 | Unlinked author string | Total returned |
+| --- | --- | ---: | ---: | ---: | ---: |
+| blas_lapack_interfaces.f90 | Yes | 0 | 3 | 0 | 3 |
+| ed2_kinds.f90 | No | 0 | 3 | 0 | 3 |
+| eigen_solver.f90 | Yes | 1 | 5 | 0 | 6 |
+| get_expectation_values.f90 | Yes | 1 | 2 | 2 | 5 |
+| ham2vec.f90 | Yes | 1 | 12 | 4 | 17 |
+| input_param.f90 | Yes | 2 | 8 | 4 | 14 |
+| lanczos.f90 | Yes | 1 | 5 | 0 | 6 |
+| lex_symmetry.f90 | No | 0 | 3 | 0 | 3 |
+| main.f90 | Yes | 2 | 4 | 4 | 10 |
+| state_lists.f90 | Yes | 2 | 7 | 3 | 12 |
+
+The root license's exact-path history query returned the initial
+commit `a40dfe1b38914db98e14952fdcb29fcf66238666` (26 July 2023,
+linked account QS-Cube). This is evidence for retaining that notice,
+not an identification of the legal owner or a finding that all
+historical work is cleared. In particular, the upstream presence
+of `blas_lapack_interfaces.f90` is not negated by the simplified
+path-history result.
+
+### Approval decision record (pending)
+
+Resolve the following questions with authorized parties; keep private
+permissions and institutional documents out of the public repository.
+The review has received no new approval and imposes no new terms.
+
+| Decision | Evidence to obtain before implementation |
+| --- | --- |
+| Original QS-Cube material | Authorized decision on legacy code and documentation scope; retention of the 2023 MIT notice |
+| Subsequent numerical contributions | Confirm applicable rights and any authority to grant Apache-2.0 copyright and patent licenses; do not infer from Git attribution |
+| Tests, scripts, documentation and data | Review authorship and any separate terms, including imported or adapted fixtures, reference outputs and figures |
+| Institution / collaboration / funding | Confirm employer, joint-project, contractual or patent-licensing constraints with the responsible offices as applicable |
+| Distribution boundary | Identify source, generated helpers, tracked-only historical material, dependency and optional binary terms; keep distinct notices |
+| Final license representation | Choose direct Apache-2.0 licensing for cleared material, a clearly scoped derivative/mixed-license distribution with preserved MIT terms, or retain MIT pending resolution |
+
+The text of the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0.html)
+(sections 2–5) and the existing MIT grant govern the relevant terms.
+The [ASF application guidance](https://www.apache.org/legal/apply-license)
+is useful for layout and attribution practice; ASF-specific requirements
+for ASF projects are not automatically ED2 requirements. Do not
+describe a blanket Apache patent grant over unapproved historical
+contributions. The implementation PR, if approved, must carry the
+approved exact scope, unchanged applicable historical notices and
+third-party terms, any required modified-file notices, consistent CFF
+and documentation, and a tested source archive. If approval is
+pending, continue development and prequalification under MIT.
+
 ## Proposed contribution practice
 
 For new contributions, a proposed policy is to ask contributors to confirm
