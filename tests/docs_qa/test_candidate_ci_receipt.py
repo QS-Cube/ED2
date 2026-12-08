@@ -130,12 +130,21 @@ class ReceiptTests(unittest.TestCase):
                             generated_sha256={n: receipt.digest(v) for n,v in generated.items()},
                             executable_paths=[], verified_files=len(source),
                             generated_files=len(generated), archive_files=len(contents))
-            def write():
-                write_zip(path, {"gnu-release-source-manifest.json": json.dumps(manifest), "package.tar.gz": data})
-            write()
-            self.assertEqual(receipt.verify_distribution(path, request(), files)["archive_files"], len(contents))
+            def write(prefix_manifest="", prefix_tar="", extra=None):
+                members = {prefix_manifest + "gnu-release-source-manifest.json": json.dumps(manifest),
+                           prefix_tar + "package.tar.gz": data}
+                members.update(extra or {})
+                write_zip(path, members)
+            for prefixes in (("", ""), ("_temp/", "ED2/ED2/")):
+                write(*prefixes)
+                self.assertEqual(receipt.verify_distribution(path, request(), files)["archive_files"], len(contents))
+            for extra in ({"other/gnu-release-source-manifest.json": json.dumps(manifest)},
+                          {"other/package.tar.gz": data}, {"other/unexpected.txt": b"x"}):
+                write("_temp/", "ED2/ED2/", extra)
+                with self.assertRaises(ValueError):
+                    receipt.verify_distribution(path, request(), files)
             manifest["source_sha256"]["LICENSE"] = "f"*64
-            write()
+            write("_temp/", "ED2/ED2/")
             with self.assertRaises(ValueError):
                 receipt.verify_distribution(path, request(), files)
 
