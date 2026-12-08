@@ -35,6 +35,9 @@ jobs:
         gnu: [13, 14]
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - name: Install GNU Fortran and scientific libraries
         run: |
           sudo apt-get update -qq
@@ -54,13 +57,38 @@ jobs:
             tests/cpc_csr_matvec_driver.f90 \
             source/ed2_kinds.o source/input_param.o source/lex_symmetry.o source/state_lists.o source/ham2vec.o \
             -llapack -lopenblas
-      - name: Checkout exact main before cache hot-path optimization
-        uses: actions/checkout@v4
-        with:
-          repository: ueda1984/ED2
-          ref: 2e2fad6d45b8d8dc6be72981d9f7abb526192112
-          path: reference-hotpath
-          persist-credentials: false
+      - name: Prepare and verify historical CSR reference worktrees
+        shell: bash
+        run: |
+          set -euo pipefail
+          candidate=$(git rev-parse HEAD)
+          receipt="$RUNNER_TEMP/reference-checkouts.txt"
+          printf 'candidate_commit=%s\ncandidate_tree=%s\n' \
+            "$candidate" "$(git rev-parse 'HEAD^{tree}')" > "$receipt"
+          stage_reference() {
+            local label=$1 revision=$2 expected_tree=$3
+            local path="$RUNNER_TEMP/$label"
+            # Both immutable reference objects must belong to this checkout's
+            # ancestry. Do not fetch substitute sources from another fork.
+            git cat-file -e "$revision^{commit}"
+            git merge-base --is-ancestor "$revision" "$candidate"
+            test "$(git rev-parse "$revision^{tree}")" = "$expected_tree"
+            git worktree add --detach "$path" "$revision"
+            test "$(git -C "$path" rev-parse HEAD)" = "$revision"
+            test "$(git -C "$path" rev-parse 'HEAD^{tree}')" = "$expected_tree"
+            test -z "$(git -C "$path" status --porcelain)"
+            printf '%s_commit=%s\n%s_tree=%s\n' \
+              "$label" "$revision" "$label" "$expected_tree" >> "$receipt"
+          }
+          stage_reference reference-hotpath \
+            2e2fad6d45b8d8dc6be72981d9f7abb526192112 \
+            e26ec1cd65d5e6045a772fa9be1f0e822285981e
+          stage_reference reference-main \
+            3ab1e0cb9cc68cfeb91fcebcc6d10420c3236ab2 \
+            7cc5ee28dc5a8057cdd179222c20c288f3c91929
+          test "$(git rev-parse HEAD)" = "$candidate"
+          cat "$receipt"
+          echo ED2_CSR_REFERENCE_ANCESTRY_PASS
       - name: Build isolated O2 and Ofast cache hot-path references
         shell: bash
         run: |
@@ -73,11 +101,11 @@ jobs:
             (
               cd "$build_dir"
               gfortran-${{ matrix.gnu }} "$flag" -fopenmp -J . -I . -c \
-                "$GITHUB_WORKSPACE/reference-hotpath/source/ed2_kinds.f90" \
-                "$GITHUB_WORKSPACE/reference-hotpath/source/input_param.f90" \
-                "$GITHUB_WORKSPACE/reference-hotpath/source/lex_symmetry.f90" \
-                "$GITHUB_WORKSPACE/reference-hotpath/source/state_lists.f90" \
-                "$GITHUB_WORKSPACE/reference-hotpath/source/ham2vec.f90"
+                "$RUNNER_TEMP/reference-hotpath/source/ed2_kinds.f90" \
+                "$RUNNER_TEMP/reference-hotpath/source/input_param.f90" \
+                "$RUNNER_TEMP/reference-hotpath/source/lex_symmetry.f90" \
+                "$RUNNER_TEMP/reference-hotpath/source/state_lists.f90" \
+                "$RUNNER_TEMP/reference-hotpath/source/ham2vec.f90"
               gfortran-${{ matrix.gnu }} "$flag" -fopenmp -I . \
                 -o "$RUNNER_TEMP/cpc-hotpath-reference-$policy" \
                 "$GITHUB_WORKSPACE/tests/cpc_csr_matvec_driver.f90" \
@@ -110,15 +138,8 @@ jobs:
           python3 -B tests/large_capacity/capacity_run.py \
             --profile smoke --cpu-limit 2 --memory-gib 2 --budget-seconds 900 \
             --out "$RUNNER_TEMP/capacity-smoke"
-      - name: Checkout exact parent main before Hamiltonian row refactor
-        uses: actions/checkout@v4
-        with:
-          repository: ueda1984/ED2
-          ref: 3ab1e0cb9cc68cfeb91fcebcc6d10420c3236ab2
-          path: reference-main
-          persist-credentials: false
       - name: Independently build original ED2 main native H-vector oracle
-        working-directory: reference-main
+        working-directory: ${{ runner.temp }}/reference-main
         run: |
           autoreconf -vfi
           ./configure FC=gfortran-${{ matrix.gnu }} FCFLAGS="-O2 -fopenmp"
@@ -175,15 +196,16 @@ jobs:
           test -s "$RUNNER_TEMP/csr-direct-ofast/summary.json"
       - name: Prove old main versus refactored IEEE bits under historical Ofast
         run: |
-          ( cd reference-main && \
+          ( cd "$RUNNER_TEMP/reference-main" && \
             make clean && \
             ./configure FC=gfortran-${{ matrix.gnu }} FCFLAGS="-Ofast -fopenmp" && \
             make -j2 )
-          gfortran-${{ matrix.gnu }} -Ofast -fopenmp -I reference-main/source \
+          gfortran-${{ matrix.gnu }} -Ofast -fopenmp -I "$RUNNER_TEMP/reference-main/source" \
             -o "$RUNNER_TEMP/cpc-old-main-ofast-driver" \
-            reference-main/tests/cpc_csr_matvec_driver.f90 \
-            reference-main/source/input_param.o reference-main/source/state_lists.o \
-            reference-main/source/ham2vec.o -llapack -lopenblas
+            "$RUNNER_TEMP/reference-main/tests/cpc_csr_matvec_driver.f90" \
+            "$RUNNER_TEMP/reference-main/source/input_param.o" \
+            "$RUNNER_TEMP/reference-main/source/state_lists.o" \
+            "$RUNNER_TEMP/reference-main/source/ham2vec.o" -llapack -lopenblas
           python3 -B tests/cpc_csr_direct_legacy_crossbuild.py \
             --reference-driver "$RUNNER_TEMP/cpc-old-main-ofast-driver" \
             --candidate-driver "$RUNNER_TEMP/cpc-direct-csr-ofast-driver" \
@@ -204,6 +226,7 @@ jobs:
         with:
           name: direct-complex-csr-gnu${{ matrix.gnu }}
           path: |
+            ${{ runner.temp }}/reference-checkouts.txt
             ${{ runner.temp }}/capacity-controls/summary.json
             ${{ runner.temp }}/capacity-checkpoint/audit.json
             ${{ runner.temp }}/capacity-solvers/audit.json

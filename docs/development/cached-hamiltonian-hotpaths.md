@@ -37,7 +37,11 @@ When a reference executable is supplied, all old/new H*x bit patterns
 within the same layout and all ordered CSR bytes must match exactly.
 GNU CI builds the reference from commit
 `2e2fad6d45b8d8dc6be72981d9f7abb526192112`, using the same test driver and
-compiler flags. It retains that cross-build requirement under both `-O2`
+compiler flags. The Direct CSR workflow resolves that commit from the
+candidate's own full Git history, checks ancestry and the pinned tree
+`e26ec1cd65d5e6045a772fa9be1f0e822285981e`, and saves the reference
+checkout receipt alongside the validation output. It does not require a
+separate checkout of the development fork. It retains that cross-build requirement under both `-O2`
 and `-Ofast`. Only comparisons between different layouts use the
 established fast-math tolerance when explicitly requested. Partial and
 uncached layouts retain their established numerical comparison because
