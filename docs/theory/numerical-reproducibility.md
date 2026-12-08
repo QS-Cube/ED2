@@ -206,7 +206,7 @@ particular executable has passed it.
 | --- | --- | --- |
 | Execution smoke | `make check` | Basic execution and expected output checks, not independent physical accuracy |
 | Independent physics | `tests/audit_physics_regression.py` | Small-system NumPy reference energies, magnetizations and correlations, plus dedicated solver/degeneracy checks |
-| Little-group spectra and returned vectors | `tests/audit_pointgroup_spectra.py` | Independent spin-half fixed-population XXZ projections, exact character-trace dimensions, full native dense spectra, checkpoint basis metadata, and raw-space residuals for every returned eigenvector; ring inversion and square Gamma/M/X sectors, real one-dimensional characters only |
+| Little-group spectra and returned vectors | `tests/audit_pointgroup_spectra.py` | Independent spin-half fixed-population XXZ projections, character-trace dimensions, all dense eigenpairs, checkpoint metadata, and raw-space residuals; ring inversion, square Gamma/M/X, 4x4 and 6x6 two-flip sectors, controlled empty-sector rejection, and selected conventional/thick-restarted Lanczos checks; real one-dimensional characters only |
 | Basis and projected operator | `tests/lex_basis/validate_v4.py` | Independent bounded-state/word enumeration, projected matrices, representative phase map and optional NumPy eigenpair checks |
 | Cache arithmetic | `tests/cpc_cache_hotpath_regression.py` | Ordered-cache and complex action checks; same-layout cross-build fingerprints when a reference executable is supplied |
 | Integer and storage boundaries | `tests/integer_kinds/validate_rank64.py` and `validate_cache_bounds.py` | Rank/count checks, explicit rejection and small shifted-offset addressing tests |
