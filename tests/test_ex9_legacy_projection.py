@@ -23,7 +23,7 @@ def run(folder, projected, reference=None):
         command.append("--legacy-ex9-symmetry-projection")
     if reference is not None:
         command.extend(["--reference", str(reference)])
-    return subprocess.run(command, capture_output=True, text=True)
+    return subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
 
 
 def copy_tables(source, destination):

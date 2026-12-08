@@ -211,3 +211,89 @@ The former `examples/ref_data/cubic_sp_HB` directory remains a historical
 fixture. Do not overwrite or silently loosen comparisons to make it
 appear to match. A future immutable release should separately archive
 the newly computed outputs, build logs and source checksums.
+
+## Completed PRESTO full ex9 audit (8 December 2026)
+
+Job `31877.jpmjpr1911` reproduced the full example from the exact
+unpublished fork-main commit
+[`954e3e20cdf36a0737915d773a043842bf4d7e70`](https://github.com/ueda1984/ED2/commit/954e3e20cdf36a0737915d773a043842bf4d7e70).
+The input remains the periodic 1000-site spin-1/2 Heisenberg cube with
+three flips, three translations, three even coordinate reflections,
+3000 nearest-neighbor bonds, one energy, all 1000 local magnetizations
+and nine pairs in **both** correlation formats. This is the 23719
+dimensional ex9 sector, not the 4299 dimensional Stage 14 XXZ sector.
+
+The build used GNU Fortran 8.5.0, `-O2 -fopenmp` and the private
+OpenBLAS linkage on PRESTO node02 (two 48-core Xeon Platinum 9242
+sockets). The controller restricted its affinity to CPUs 0--15 and
+configured 16 OpenMP threads, core places, close binding and one
+BLAS worker; the native log reports max_threads=16. This does not
+certify the actual team size of every kernel. The complete wrapper
+took 4.26 s with GNU-time maximum RSS 21604 KiB; the native elapsed
+line is 4.006 s. This single scientific reproduction is not a
+controlled performance comparison with the earlier two-thread runs.
+
+The first attempt (31873) stopped before native ex9 at a Python
+3.6 subprocess keyword incompatibility in the legacy-projection
+regression. The second used Python 3.6.8 and an external in-memory
+translation of that one call to stdout/stderr PIPE and
+universal_newlines=True. Assertions, fixtures, tolerances, the full
+ex9 wrapper and all 425 files of the numerical distribution were
+unchanged. The same keyword-equivalent edit is applied to the
+regression test by this documentation update; it does not change
+the native numerical source. Job 31877 completed with exit status
+zero and the full readback PASS.
+
+| Quantity | Result |
+| --- | ---: |
+| Raw dimension | 166167000 |
+| Reduced dimension | 23719 |
+| E/J (specified sector) | 736.7224213680655 |
+| Rayleigh quotient / J | 736.7224213680653 |
+| Logged native residual / J | 4.803057724275654e-7 |
+| Lanczos steps | 135 |
+| Sum of local Sz | 496.99999999988347 |
+| Maximum energy difference from historical reference / J | 0 |
+| Maximum local magnetization difference | 4.697353617189037e-13 |
+| Maximum Cartesian difference | 1.916817254009726e-10 |
+| Maximum raw historical ladder difference | 1.3914970944817022e-5 |
+| Maximum ladder difference after pinned reference projection | 6.972973934371574e-11 |
+| Maximum fresh ladder operator-adjoint gap | 2.1120486590847423e-21 |
+
+The result archive was independently re-read with the pinned
+execution kit: all 66 audited files, all 24 inner checksums, the
+two executable digests, and all 425 source distribution members
+(405 authored, 20 generated) match. The readback JSON regenerates
+byte-for-byte. Both retained source archive and manifest match the
+checked [GNU CI artifact](https://github.com/ueda1984/ED2/actions/runs/47943110442/artifacts/16116130628)
+exactly. The ten production Fortran files, configure.ac, and
+source/Makefile.am also match the earlier numerical snapshot
+138162edcf22b88eb997201a97bd1e86f2555327.
+
+An additional independent Burnside count sums 189752000 fixed
+three-site subsets over 8000 coordinate-symmetry elements and
+gives 23719 orbits. Transforming all nine complex operator
+components at each pair with the Cartesian change of basis gives
+a maximum complex discrepancy of 1.0842085953870396e-19; forbidden
+nonzero-total-charge components vanish. This is an independent
+count and observable-identity check, not an independent eigenpair
+solve. The final native vector and linked library bytes were not
+retained.
+
+The complete raw archive and execution kit are retained separately,
+not published with private scheduler environment logs. Their
+SHA-256 identities are:
+
+| Artifact | SHA-256 |
+| --- | --- |
+| ex9-full-31877.jpmjpr1911.tar.gz | `483cf8388e59125f48f77f68e04f11af9dff3d530701ea3bc62e6cde09cee6cd` |
+| ED2_PRESTO_EX9_954E3E20_PY36FIX_20261208.zip | `8ec8c0313dcc95657637e0510f06fef9025134c21d1606be7ff948692370ed8d` |
+| CI source archive | `5073fca79d9242d5d58ead18c20d42e4e7171ec1205b8f336405b86775fcf39d` |
+| CI source manifest | `76e7ff45024470a2068d2bec707ed2206f66b64c8267711e5e60c9744f78a6cd` |
+
+No historical table was overwritten; the raw ladder discrepancy
+remains visible, and the ex9-specific projection is unchanged.
+This result qualifies the recorded main snapshot, not a future
+tagged release. The publication date, final SHA, final-SHA full
+ex9, checked release archive and actual publication are separate
+remaining gates.
