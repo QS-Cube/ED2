@@ -80,3 +80,62 @@ The collector performs no fetch, branch update, merge, tag or release action.
 See [the candidate plan](../../docs/reference/release-candidate-plan.md) and
 [release qualification](../../docs/reference/release-qualification.md) for the
 separate source-archive, backend, scientific and publication evidence.
+
+## Frozen-candidate CI receipt collection and offline readback
+
+For an already frozen candidate, manually dispatch the eight workflows in
+the candidate plan using the authorized fork or upstream repository.
+Choose a fresh completed first attempt for each workflow. Save a JSON object
+mapping the exact eight workflow filenames (including `.yml`) to their
+integer Actions run IDs in `/tmp/ed2-runs.json`. The contract is listed in
+`candidate_ci_receipt.py`; do not mix runs from different branches or
+checkouts. Re-dispatch a failed run rather than using a rerun attempt for
+this conservative first-attempt collector.
+
+With an authenticated GitHub CLI, the actual frozen candidate already
+present in the local Git object database, and shell variables
+`repository`, `candidate_ref`, `candidate_sha` and `candidate_tree`
+set to the reviewed repository, branch and full commit/tree IDs:
+
+```bash
+python3 -B tests/docs_qa/candidate_ci_receipt.py \
+  --repository "$repository" --branch "$candidate_ref" \
+  --commit "$candidate_sha" --tree "$candidate_tree" \
+  --runs /tmp/ed2-runs.json --git-repo . \
+  --bundle /tmp/ed2-ci-receipts --report /tmp/ed2-receipt-report.json \
+  --collect
+```
+
+This makes only read-only GET requests through `gh api`. It preserves
+run/job/artifact API responses, job logs and original ZIPs in a fresh
+directory, then audits the retained bytes. It rejects non-dispatch events,
+rerun attempts, wrong checkout identities, incomplete or unsuccessful
+jobs, missing or duplicate artifacts, and digest/ZIP CRC mismatches.
+The first logged checkout SHA and the actual upload ID/digest must match;
+later checkouts of frozen comparison sources cannot substitute for the
+candidate. It also verifies all declared tarball source bytes and
+executable modes against the local committed tree and the generated
+manifest, plus the complete ex9 file hash list, source snapshots, saved
+binaries, comparison receipt and both correlation outputs.
+
+To audit the same preserved directory offline, repeat the command without
+`--collect` and with a fresh report filename. This does not require access
+to Actions after the original evidence expires. The collector never
+overwrites a bundle or report. On failure, keep the partial evidence and
+use a fresh directory for a new collection.
+
+The success report is **receipt integrity only**: it always sets
+`release_qualified=false` and `publication_performed=false`. It neither
+proves independent physics for every artifact nor authorizes a license,
+release date, public tag, upstream integration or deployed documentation.
+A local bundle can be modified; preserve original API/log snapshots and
+artifacts under the publication evidence process. Review scientific
+outputs and applicable approval gates separately. If Actions changes
+its log or artifact contract, the verifier must be reviewed rather than
+silently weakening a check.
+
+Run the offline synthetic positive/negative tests without network access:
+
+```bash
+python3 -B tests/docs_qa/test_candidate_ci_receipt.py
+```

@@ -48,6 +48,7 @@ jobs:
           echo "ED2_MKDOCS_GENERAL_OPTIMIZATION_PAGES_PASS"
       - name: Verify every local link, legacy anchor and display equation
         run: |
+          python -B tests/docs_qa/test_candidate_ci_receipt.py
           python -B tests/docs_qa/test_site_links.py
           python tests/docs_qa/check_site.py \
             --site "$RUNNER_TEMP/ed2-site" \
