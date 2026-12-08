@@ -29,6 +29,8 @@ import numpy as np
 from native_checkpoint import checkpoint_layout, checkpoint_payload, _records
 
 TOL = 5e-9
+ITERATIVE_RESIDUAL_TOL = 2e-6
+ITERATIVE_CASES = {'square4-n3-G-A1', 'square4-n3-X-A1', 'square6-n2-G-A1'}
 
 
 def permutation(n, name):
@@ -204,7 +206,9 @@ def reference(masks, gens, h, convention):
             column[index[target]] = weight / norm
         columns.append((index[rep] + 1, norm, column))
     assert len(visited) == len(masks) and len(columns) == dimension
-    assert dimension > 0, "This campaign intentionally uses nonempty sectors"
+    if dimension == 0:
+        return dict(dimension=0, group_order=len(elements), ranks=[], norms=[],
+                    q=np.empty((len(masks), 0)), energies=np.empty(0))
     columns.sort(key=lambda item: item[0])
     ranks = [item[0] for item in columns]
     norms = [item[1] for item in columns]
@@ -224,7 +228,7 @@ def reference(masks, gens, h, convention):
                 norms=norms, q=q, energies=np.linalg.eigvalsh(reduced))
 
 
-def make_input(root, kind, n, ndown, gens, bonds):
+def make_input(root, kind, n, ndown, gens, bonds, algorithm=3):
     root.mkdir(parents=True, exist_ok=False)
     nsites = n if kind == "ring" else n * n
     (root / "spins.dat").write_text("0.5\n" * nsites)
@@ -235,7 +239,7 @@ def make_input(root, kind, n, ndown, gens, bonds):
         for i, j, xy, zz in bonds))
     params = [
         f"NOS={nsites},NODmin={ndown},NODmax={ndown},",
-        f"NO_one=0,NO_two={len(bonds)},ALG=3,wk_dim=-1,MNTE=-1,",
+        f"NO_one=0,NO_two={len(bonds)},ALG={algorithm},wk_dim=-1,MNTE=-1,",
         "FILE_xyz_dm_gamma='bonds.dat',FILE_hvec='fields.dat',",
         "FILE_spin='spins.dat',FILE_NODmax='caps.dat',",
         "OUTDIR='./',FILE_wf='./',wr_wf=1,re_wf=0,cal_lm=0,cal_cf=0,"]
@@ -247,11 +251,20 @@ def make_input(root, kind, n, ndown, gens, bonds):
             params.append(f"L{d+1}={period},M{d+1}={character},FILE_S{d+1}='{filename}',")
         else:
             params.append(f"L{d+1}=1,M{d+1}=0,")
-    (root / "input.dat").write_text(
-        "&input_parameters\n" + "\n".join(params) + "\n/\n")
+    text = "&input_parameters\n" + "\n".join(params) + "\n/\n"
+    if algorithm == 1:
+        text += ("&input_lancz\n"
+                 "lnc_ene_conv=1d-14,minitr=4,maxitr=300,itrint=1\n/\n")
+    elif algorithm == 2:
+        text += ("&input_TRLan\n"
+                 "NOE=2,NOK=2,NOM=6,maxitr=300,lnc_ene_conv=1d-14,"
+                 "i_vec_min=1,i_vec_max=2\n/\n")
+    else:
+        assert algorithm == 3
+    (root / "input.dat").write_text(text)
 
 
-def read_vectors(work, ref, gens, nsites, ndown, convention):
+def read_vectors(work, ref, gens, nsites, ndown, convention, count):
     d = ref["dimension"]
     periods = [g[1] for g in gens] + [1] * (6 - len(gens))
     momenta = [g[2] for g in gens] + [0] * (6 - len(gens))
@@ -260,8 +273,8 @@ def read_vectors(work, ref, gens, nsites, ndown, convention):
         maps.extend([0] + ([x + 1 for x in gens[k][0]]
                             if k < len(gens) else list(range(1, nsites + 1))))
     vectors = []
-    assert len(list(work.glob("wf*.bin"))) == d, "Wrong checkpoint count"
-    for j in range(1, d + 1):
+    assert len(list(work.glob("wf*.bin"))) == count, "Wrong checkpoint count"
+    for j in range(1, count + 1):
         data = (work / ("wf%d.bin" % j)).read_bytes()
         layout = checkpoint_layout(data, d)
         assert layout["format"] == "basis-v2"
@@ -280,7 +293,7 @@ def read_vectors(work, ref, gens, nsites, ndown, convention):
     return np.column_stack(vectors)
 
 
-def execute(exe, work, ref, h, gens, kind, n, ndown, convention, threads):
+def execute(exe, work, ref, h, gens, kind, n, ndown, convention, threads, algorithm=3):
     env = {k: v for k, v in os.environ.items() if not k.startswith("ED2_")}
     env.update(OMP_NUM_THREADS=str(threads), OMP_THREAD_LIMIT=str(threads),
                OMP_DYNAMIC="FALSE", OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1",
@@ -289,32 +302,65 @@ def execute(exe, work, ref, h, gens, kind, n, ndown, convention, threads):
         proc = subprocess.run([str(exe)], cwd=work, stdin=inp, stdout=log,
                               stderr=subprocess.STDOUT, env=env, timeout=90)
     output = (work / "stdout.log").read_text(errors="replace")
+    d = ref["dimension"]
+    input_sha256 = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+                    for p in sorted(work.glob("*.dat"))
+                    if p.name in ("input.dat", "spins.dat", "caps.dat",
+                                  "fields.dat", "bonds.dat")
+                    or p.name.startswith("perm")}
+    if d == 0:
+        assert algorithm == 3
+        assert proc.returncode != 0, "An empty sector was accepted"
+        assert "THS = 0: the requested symmetry sector is empty" in output, output[-2400:]
+        assert not any((work / name).exists() for name in
+                       ("eigenvalues.dat", "energy.dat", "local_mag.dat",
+                        "two_body_cf_xyz.dat", "two_body_cf_z+-.dat"))
+        assert not list(work.glob("wf*.bin")), "An empty sector produced a checkpoint"
+        return dict(status="EXPECTED_EMPTY", dimension=0, threads=threads,
+                    convention=convention, algorithm=algorithm, eigenvalues=[],
+                    returncode=proc.returncode, input_sha256=input_sha256)
     assert proc.returncode == 0, (str(work), proc.returncode, output[-2400:])
     dims = re.findall(r"THS\(k\)\s*=\s*(\d+)", output)
-    assert dims == [str(ref["dimension"])], (str(work), dims)
-    d = ref["dimension"]
+    assert dims == [str(d)], (str(work), dims)
+    count = d if algorithm == 3 else (1 if algorithm == 1 else 2)
     eigenvalues = np.loadtxt(work / "eigenvalues.dat", ndmin=2)
-    assert eigenvalues.shape == (d, 2)
-    assert np.array_equal(eigenvalues[:, 0], np.arange(1, d + 1))
+    assert eigenvalues.shape == (count, 2)
+    assert np.array_equal(eigenvalues[:, 0], np.arange(1, count + 1))
     values = eigenvalues[:, 1]
     assert np.all(np.isfinite(values))
-    error = float(np.max(np.abs(values - ref["energies"])))
+    error = float(np.max(np.abs(values - ref["energies"][:count])))
     assert error < TOL, (str(work), "native spectrum mismatch", error)
     vectors = read_vectors(work, ref, gens, n if kind == "ring" else n * n,
-                           ndown, convention)
-    orthogonality = float(np.max(np.abs(vectors.conj().T @ vectors - np.eye(d))))
+                           ndown, convention, count)
+    orthogonality = float(np.max(np.abs(vectors.conj().T @ vectors - np.eye(count))))
     assert orthogonality < TOL, (str(work), "orthogonality", orthogonality)
     physical = ref["q"] @ vectors
-    residual = float(np.max(np.linalg.norm(h @ physical - physical * values, axis=0)))
-    assert residual < TOL, (str(work), "independent raw-space residual", residual)
+    residuals = np.linalg.norm(h @ physical - physical * values, axis=0)
+    residual = float(np.max(residuals))
+    tolerance = TOL if algorithm == 3 else ITERATIVE_RESIDUAL_TOL
+    assert residual < tolerance, (str(work), "independent raw-space residual", residual)
+    reported = []
+    if algorithm == 1:
+        matches = re.findall(r"^Residual norm \|\|H psi - E psi\|\|\s*=\s*(\S+)\s*$",
+                             output, re.M)
+        assert len(matches) == 1, "Missing or duplicate conventional Lanczos residual"
+        reported = [float(matches[0].replace("D", "E"))]
+    elif algorithm == 2:
+        matches = re.findall(r"^Residual norm for state\s+(\d+)\s*=\s*(\S+)\s*$",
+                             output, re.M)
+        assert [int(i) for i, _ in matches] == list(range(1, count + 1))
+        reported = [float(value.replace("D", "E")) for _, value in matches]
+    if algorithm != 3:
+        # Compare independent raw-space and native reduced-space norms.
+        # This is a test of these finite fixtures, not a solver stopping rule.
+        assert np.all(np.isfinite(reported)) and min(reported) >= 0
+        assert np.max(np.abs(residuals - reported)) < 1e-10
     return dict(status="PASS", dimension=d, threads=threads, convention=convention,
+                algorithm=algorithm, returned_vectors=count, residual_tolerance=tolerance,
                 max_energy_error=error, max_full_space_residual=residual,
                 max_orthogonality_error=orthogonality, eigenvalues=values.tolist(),
-                input_sha256={p.name: hashlib.sha256(p.read_bytes()).hexdigest()
-                              for p in sorted(work.glob("*.dat"))
-                              if p.name in ("input.dat", "spins.dat", "caps.dat",
-                                            "fields.dat", "bonds.dat")
-                              or p.name.startswith("perm")})
+                residuals=residuals.tolist(), native_residuals=reported,
+                input_sha256=input_sha256)
 
 
 def cases():
@@ -328,6 +374,10 @@ def cases():
         for (name, rep), d in zip([("translation", None), ("A1", (0, 0)),
                                    ("A2", (0, 1)), ("B1", (1, 0)), ("B2", (1, 1))], dims):
             yield "square4-n3-" + label + "-" + name, "square", 4, 3, mom, rep, d
+    for size, dims in [(4, (9, 5, 0, 3, 1)), (6, (19, 9, 1, 6, 3))]:
+        for (name, rep), d in zip([("translation", None), ("A1", (0, 0)),
+                                   ("A2", (0, 1)), ("B1", (1, 0)), ("B2", (1, 1))], dims):
+            yield "square%d-n2-G-%s" % (size, name), "square", size, 2, (0, 0), rep, d
 
 
 def check_decompositions(rows):
@@ -341,7 +391,9 @@ def check_decompositions(rows):
                 ("ring12-n3-Pi-", ("even", "odd"), 0),
                 ("square4-n3-G-", ("A1", "A2", "B1", "B2"), 14),
                 ("square4-n3-M-", ("A1", "A2", "B1", "B2"), 14),
-                ("square4-n3-X-", ("A1", "A2", "B1", "B2"), 0)]:
+                ("square4-n3-X-", ("A1", "A2", "B1", "B2"), 0),
+                ("square4-n2-G-", ("A1", "A2", "B1", "B2"), 0),
+                ("square6-n2-G-", ("A1", "A2", "B1", "B2"), 0)]:
             full = lookup[prefix + "translation"]
             parts = [lookup[prefix + label] for label in labels]
             assert full["dimension"] - sum(p["dimension"] for p in parts) == missing
@@ -370,7 +422,7 @@ def main():
     args = ap.parse_args()
     exe, root = args.exe.resolve(strict=True), args.output.resolve()
     root.mkdir(parents=True, exist_ok=False)
-    rows = []
+    rows, iterative = [], []
     for label, kind, n, ndown, momentum, irrep, d in cases():
         gens, bonds = generators(kind, n, momentum, irrep), geometry(kind, n)
         invariant_bonds(bonds, gens)
@@ -386,19 +438,44 @@ def main():
                 row.update(case=label, raw_dimension=len(masks), group_order=ref["group_order"])
                 rows.append(row)
                 (root / "completed.json").write_text(json.dumps(rows, indent=2, allow_nan=False) + "\n")
+                if label in ITERATIVE_CASES:
+                    # Distinct first two Ritz targets and a resolved gap
+                    # to the third state; not a general degeneracy claim.
+                    assert d > 6 and np.min(np.diff(ref["energies"][:3])) > 0.1
+                    for algorithm in (1, 2):
+                        trial = work.parent / ("t%d-alg%d" % (threads, algorithm))
+                        make_input(trial, kind, n, ndown, gens, bonds, algorithm)
+                        ir = execute(exe, trial, ref, h, gens, kind, n, ndown,
+                                     convention, threads, algorithm)
+                        ir.update(case=label, raw_dimension=len(masks), group_order=ref["group_order"])
+                        iterative.append(ir)
+                        (root / "iterative-completed.json").write_text(
+                            json.dumps(iterative, indent=2, allow_nan=False) + "\n")
         print("POINTGROUP_SPECTRUM_PASS", label, "D=", d, flush=True)
-    assert len(rows) == 84
+    dense = [row for row in rows if row["status"] == "PASS"]
+    empty = [row for row in rows if row["status"] == "EXPECTED_EMPTY"]
+    assert len(rows) == 124 and len(dense) == 120 and len(empty) == 4
+    assert len(iterative) == 24 and all(r["status"] == "PASS" for r in iterative)
     decompositions = check_decompositions(rows)
-    report = dict(status="PASS", native_runs=len(rows), sector_cases=21,
+    assert len(decompositions) == 28
+    report = dict(status="PASS", native_runs=len(rows), sector_cases=31,
+                  successful_dense_runs=len(dense), expected_empty_rejections=len(empty),
+                  iterative_runs=len(iterative), total_native_attempts=len(rows)+len(iterative),
                   binary_sha256=hashlib.sha256(exe.read_bytes()).hexdigest(),
                   numpy=np.__version__, rows=rows, decompositions=decompositions,
-                  max_energy_error=max(r["max_energy_error"] for r in rows),
-                  max_full_space_residual=max(r["max_full_space_residual"] for r in rows),
-                  max_orthogonality_error=max(r["max_orthogonality_error"] for r in rows),
-                  scope="Real one-dimensional characters; no native C4v E solve")
+                  iterative=iterative,
+                  max_energy_error=max(r["max_energy_error"] for r in dense),
+                  max_full_space_residual=max(r["max_full_space_residual"] for r in dense),
+                  max_orthogonality_error=max(r["max_orthogonality_error"] for r in dense),
+                  max_iterative_energy_error=max(r["max_energy_error"] for r in iterative),
+                  max_iterative_residual=max(r["max_full_space_residual"] for r in iterative),
+                  scope="Real one-dimensional characters; no native C4v E solve",
+                  iterative_scope="Resolved small spectra; diagnostic checks, not a stopping guarantee")
     (root / "summary.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
     print("POINTGROUP_NATIVE_PASS runs={} decompositions={} max_residual={:.3e}".format(
         len(rows), len(decompositions), report["max_full_space_residual"]), flush=True)
+    print("POINTGROUP_EXTENDED_PASS dense={} empty={} iterative={} max_iterative_residual={:.3e}".format(
+        len(dense), len(empty), len(iterative), report["max_iterative_residual"]), flush=True)
 
 
 if __name__ == "__main__":
