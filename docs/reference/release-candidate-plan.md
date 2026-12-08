@@ -61,9 +61,11 @@ eigenvectors, checkpoint/observable steps and independent performance repeats
 remains explicit. A reported Ritz-energy change or a small residual alone
 does not identify the lowest eigenvalue.
 
-Similarly, the completed historical 1000-site ex9 audit remains evidence for
-the source and environments identified in
-[the ex9 audit record](release-qualification.md#completed-two-environment-ex9-audit-19-november-2026).
+The historical 1000-site ex9 audit and the
+[completed PRESTO job 31877](release-qualification.md#completed-presto-full-ex9-audit-8-december-2026)
+qualify their recorded source snapshots, not a future tag. Job 31877 used
+the exact fork commit `954e3e20cdf36a0737915d773a043842bf4d7e70`
+with both correlation formats and independent dimension/observable checks.
 A fresh final-candidate ex9 qualification needs both complete correlation
 files. The dedicated
 [`ex9-reproduction.yml`](https://github.com/ueda1984/ED2/blob/main/.github/workflows/ex9-reproduction.yml)

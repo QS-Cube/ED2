@@ -31,10 +31,10 @@ archives and have their own CI evidence.
    scientific input families; a 1000-site ifx ex9 run is an independent
    optional benchmark.
 5. The approved initial version is `v1.0.0`; `AC_INIT` already reads
-   `1.0.0`. `CITATION.cff` records `version: 1.0.0` and the planned
-   publication date `2026-11-20`. Verify the **actual** publication date
-   before issuing a tag. If publication is postponed, edit `date-released`
-   to the new actual date and repeat every validation on the new SHA.
+   `1.0.0`. The unpublished candidate records `version: 1.0.0` without
+   `date-released`. The former planned date (20 November 2026) did not
+   establish publication. Agree on the **actual** publication date, add it
+   to `CITATION.cff` and repeat every final validation on that new SHA.
    Review the [release notes](https://github.com/QS-Cube/ED2/blob/main/RELEASE_NOTES_v1.0.0.md), known limitations,
    source package, and author/citation metadata.
 6. Freeze the **final** reviewed commit SHA. Run
