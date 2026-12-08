@@ -14,8 +14,10 @@ authors:
 repository-code: "https://github.com/QS-Cube/ED2"
 url: "https://ed2.readthedocs.io"
 
-# Unpublished release candidate; set date-released only for the actual release.
+# Intended publication date (JST); publish only after final qualification.
+# If publication slips, update the date and requalify the new commit.
 version: 1.0.0
+date-released: 2026-12-08
 
 # License of ED2 project software; see NOTICE for separate materials.
 license: Apache-2.0
