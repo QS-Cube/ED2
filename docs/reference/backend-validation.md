@@ -105,7 +105,7 @@ in the publication evidence archive before expiry. The independent test
 itself is included in the distributable source and can be rerun:
 
 ```bash
-python3 -B tests/audit_pointgroup_spectra.py \\
+python3 -B tests/audit_pointgroup_spectra.py \
   --exe "$PWD/source/QS3ED2" --output /tmp/ed2-pointgroup-audit
 ```
 
