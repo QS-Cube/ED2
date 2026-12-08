@@ -64,6 +64,75 @@ historical files, so a distribution scan alone cannot qualify the Git tree.
 Use the generated-file notices themselves, not the project's top-level
 license, to assess those terms.
 
+## Pinned file and archive scope inventory (8 December 2026)
+
+The [machine-readable review inventory](license-inventory-a5854d8.csv) records
+the complete Git tree of fork commit
+[`a5854d8c4daeb85d4b45e09cd1fc35f0532c4715`](https://github.com/ueda1984/ED2/commit/a5854d8c4daeb85d4b45e09cd1fc35f0532c4715)
+(tree `ae827e6e4f8a77fbb697eb811b06b3b0cdba46b0`) and the regular-file manifest printed by the
+successful [PR 79 distribution job](https://github.com/ueda1984/ED2/actions/runs/47977370599/job/147177975329).
+The job used PR merge checkout `a1fa450a1eafe274b27b3a0cc871eca148cc9640`,
+which has the identical Git tree, not the same commit. The logged source
+archive SHA-256 is `b17ad5e7e6f13d302b3bb3cb6a86359cabedb796baef876dd44d48f8f42031f2`.
+The inventory joins the complete, non-truncated Git tree response to the
+CI manifest, checks the declared source membership against the preflight
+selection rules, and records Git blob IDs and reported archive SHA-256
+values. It is a scope inventory from the tree and the successful CI log;
+the tarball bytes have not been independently downloaded/rehashed for
+this review. It is not a rights clearance, SPDX assignment or new release.
+
+| Scope | Regular files |
+| --- | ---: |
+| Tracked Git files | 499 |
+| Declared source inputs in checked distribution | 406 |
+| Generated build inputs in checked distribution | 20 |
+| Total checked Autotools distribution | 426 |
+| Generated archive paths also tracked (historical versions) | 10 |
+| Generated archive paths not tracked | 10 |
+| Tracked paths absent from checked distribution | 83 |
+| Union of tracked and distributed paths | 509 |
+
+Every row has a review class (a routing label, **not a license conclusion**).
+For an archive path which is also a tracked generated file, its Git blob and
+archive SHA-256 describe different byte sources: the committed historical
+file and the toolchain-generated distribution file, respectively. Empty
+Git fields identify generated archive-only paths; an empty archive hash
+means the path was absent from the checked source distribution.
+
+### Findings to resolve before approving a license change
+
+- The tracked tree includes all ten numerical Fortran modules. A limited
+  review of their first 40 lines found no copyright, license or SPDX notice;
+  this is not a full-text notice search or evidence of ownership. Review
+  their history and the applicable institutional and contributor rights.
+- The tracked `compile`, `depcomp` and `missing` headers contain FSF GPL
+  notices with a special distribution exception; `install-sh` has the
+  X Consortium permission notice. The tracked `aclocal.m4`, `configure`
+  and inspected `Makefile.in` headers have FSF permission notices.
+  Preserve each applicable notice and check the regenerated versions
+  separately. Do not assign the ED2 license to these files by default.
+- The Git tree includes nine historical `script_*/a.out` executables,
+  `script_cubic_sp_HB/functions.mod`, configured build outputs, a Mathematica
+  notebook, the historical Japanese PDF manual and the `exercises/` data.
+  Those paths are absent from the checked Autotools distribution. A GitHub
+  generated source snapshot may include these tracked paths; it must not be
+  described as the same checked distribution. Decide separately whether to
+  retain or remove old tracked build artifacts in a reviewed future change;
+  this inventory removes nothing.
+- The checked distribution contains historical reference outputs, figures,
+  benchmark tables, test fixtures and authored documentation. Review
+  their origins and rights separately from the numerical code. Document
+  dependency and build-specific redistribution terms if shipping binaries.
+- The root MIT notice and CFF license remain unchanged. A maintainer,
+  contributor name or file hash does not establish a direct Apache patent
+  or copyright grant. Record the rights-holder decisions privately where
+  needed; do not place personal or confidential approvals in the public
+  inventory.
+
+The counts describe only the pinned baseline, not the tree containing this
+inventory or a future final candidate. Repeat the file and distribution
+comparison after any approved license or packaging change.
+
 ## Proposed contribution practice
 
 For new contributions, a proposed policy is to ask contributors to confirm

@@ -57,6 +57,7 @@ EXTRA_DIST = \
   docs/reference/backend-validation.md \
   docs/reference/release-qualification.md \
   docs/reference/license-transition.md \
+  docs/reference/license-inventory-a5854d8.csv \
   docs/requirements.txt \
   docs/theory/algorithms.md \
   docs/theory/symmetry-adapted-basis.md \
