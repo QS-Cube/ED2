@@ -228,7 +228,7 @@ The generated helpers `compile`, `depcomp`, `missing`, and
 `test-driver` contain FSF GPL-2-or-later terms with a specific
 Autoconf-distribution exception in their actual archived headers.
 `install-sh` contains the X Consortium permission notice.
-`aclocal.m4`, `configure`, and all eleven `Makefile.in` files
+`aclocal.m4`, `configure`, and all twelve `Makefile.in` files
 carry FSF permission notices; `config.h.in` is generated and no
 separate notice was found in the inspected header. Retain their
 actual terms and exceptions. The 83 tracked-only paths, external
