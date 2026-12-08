@@ -7,7 +7,9 @@ when preparing a candidate.
 
 This plan builds on [release qualification](release-qualification.md). It does
 not change the approved version, release date, tag, published repository or
-existing historical reference files.
+existing historical reference files. The proposed
+[Apache-2.0 transition](license-transition.md) is a separate prepublication
+review; do not change the effective license without scope and authorization.
 
 ## Define the candidate by its files
 

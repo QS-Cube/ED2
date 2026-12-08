@@ -56,6 +56,7 @@ EXTRA_DIST = \
   docs/reference/citation-versioning.md \
   docs/reference/backend-validation.md \
   docs/reference/release-qualification.md \
+  docs/reference/license-transition.md \
   docs/requirements.txt \
   docs/theory/algorithms.md \
   docs/theory/symmetry-adapted-basis.md \

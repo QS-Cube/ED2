@@ -203,7 +203,9 @@ the full Git commit used instead. See the
 
 ## License and maintainers
 
-The repository uses the [MIT License](LICENSE).
+The repository uses the [MIT License](LICENSE). Apache-2.0 is a proposed
+future license for review, not an effective change; see the
+[license transition review](docs/reference/license-transition.md).
 Maintainers listed here are Hiroshi Ueda and Daisuke Yamamoto; contributor
 citation metadata is provided in `CITATION.cff`.
 

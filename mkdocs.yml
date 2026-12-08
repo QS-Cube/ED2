@@ -77,6 +77,7 @@ nav:
       - Citation & Versioning: reference/citation-versioning.md
       - Release qualification: reference/release-qualification.md
       - Prepare a release candidate: reference/release-candidate-plan.md
+      - License transition review: reference/license-transition.md
       - Validated compiler backends: reference/backend-validation.md
   - Development notes:
       - Symmetry and basis construction:
