@@ -19,7 +19,16 @@ optional complex-CSR/partial-cache Hamiltonian actions.
 - Independent small-system spin-operator and dense-H comparisons, complex
   BLAS/LAPACK ABI tests and native runtime/invalid-input regressions.
 - GNU Fortran 13/14 with LP64 BLAS/LAPACK; Intel oneAPI ifx 2026.2.0
-  with oneMKL (sequential LP64), as recorded in the CI logs.
+  and 2026.2.1 with oneMKL (sequential LP64), in distinct source-pinned
+  CI records.
+- The extended little-group audit passed 444 expected native outcomes
+  across GNU 13.3, GNU 14.2 and ifx 2026.2.1 at development-fork PR #83:
+  360 dense solves, 72 iterative solves and 12 controlled empty-sector
+  rejections. Maximum independently reconstructed raw-space residuals
+  were 1.775e-14 (dense) and 1.516e-8 (iterative) in the tested fixture
+  energy units. See the [source-pinned compiler and physics evidence](docs/reference/backend-validation.md#independent-little-group-qualification-8-december-2026).
+  These small-system results do not establish a general solver residual
+  guarantee or certify the eventual release SHA.
 - Unpacked `make distcheck` and SHA-256 checks for all author-maintained
   release inputs and generated build files.
 - A separate full 1000-site, three-magnon, specified-symmetry-sector
