@@ -230,14 +230,24 @@ def verify_zip(path, artifact):
 
 def verify_distribution(path, request, files):
     with zipfile.ZipFile(path) as archive:
-        manifest = loads(archive.read("gnu-release-source-manifest.json"))
+        # upload-artifact uses the least common ancestor of its input paths.
+        # In a real runner the tarball is under ED2/ED2 and the JSON under
+        # _temp. Accept flat or nested layouts, but exactly two distinct,
+        # safe regular file paths with the required unique basenames.
+        members = zip_files(archive)
+        by_name = {PurePosixPath(member).name: member for member in members}
+        require(len(members) == 2 and len(by_name) == 2 and
+                "gnu-release-source-manifest.json" in by_name,
+                "Unexpected distribution artifact contents")
+        manifest = loads(archive.read(by_name["gnu-release-source-manifest.json"]))
         require(manifest["status"] == "PASS" and manifest["git_sha"] == request["commit"] and
                 manifest["citation"]["status"] == "PASS", "Distribution receipt is not for candidate")
         name = manifest["archive_name"]
-        require(safe_name(name) == name and "/" not in name, "Unsafe distribution name")
-        require(zip_files(archive) == {"gnu-release-source-manifest.json", name},
+        require(safe_name(name) == name and "/" not in name and
+                name != "gnu-release-source-manifest.json", "Unsafe distribution name")
+        require(set(by_name) == {"gnu-release-source-manifest.json", name},
                 "Unexpected distribution artifact contents")
-        data = archive.read(name)
+        data = archive.read(by_name[name])
     require(digest(data) == manifest["archive_sha256"], "Distribution tarball digest mismatch")
     expected = {name: files[name]["sha256"] for name in source_paths(files)}
     generated_names = set(GENERATED_DIST) | {
