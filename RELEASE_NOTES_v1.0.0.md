@@ -41,6 +41,20 @@ See [compiler validation](docs/reference/backend-validation.md) and
 source revisions, CI runs, solver residuals, benchmark limits and raw
 vs historically projected ladder-correlation comparisons.
 
+## License and source boundary
+
+The development candidate remains MIT-licensed. Apache-2.0 is the preferred
+future license candidate under a separate rights and notice review; it is not
+an effective change. See the [license transition proposal](docs/reference/license-transition.md).
+The final versioned release must state its actual approved license and
+preserve all applicable historical and third-party notices.
+
+The [candidate qualification procedure](docs/reference/release-candidate-plan.md)
+distinguishes path-filtered development CI from the full set of checks on the
+frozen publication candidate. A successful metadata-only change does not
+automatically run the full native ex9 example. Retain the run receipts for
+the final checkout before publishing the version tag.
+
 ## Important limitations
 
 - An occupation restriction describes a true symmetry sector only when
