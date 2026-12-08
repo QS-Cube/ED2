@@ -8,6 +8,7 @@ EXTRA_DIST = test_ex1.sh test_common.sh \
              audit_physics_regression.py audit_runtime_regression.py native_checkpoint.py \
              audit_wavefunction_io.f90 audit_basis_driver.f90 \
              audit_basis_symmetry.py audit_basis_symmetry_driver.f90 \
+             audit_pointgroup_spectra.py \
              lex_basis/validate_v4.py lex_basis/basis_driver.f90 \
              lex_basis/lex_driver.f90 lex_basis/provenance_driver.f90 \
              lex_basis/reinitialize_driver.f90 lex_basis/checkpoint_driver.f90 \

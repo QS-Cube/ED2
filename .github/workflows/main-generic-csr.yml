@@ -86,6 +86,10 @@ jobs:
               --output "$RUNNER_TEMP/audit-physics-t$threads" \
               --threads "$threads" --with-iterative --field-cache-variants
           done
+      - name: Independent little-group spectra and native checkpoint eigenvectors
+        run: |
+          python3 -B tests/audit_pointgroup_spectra.py \
+            --exe "$PWD/source/QS3ED2" --output "$RUNNER_TEMP/audit-pointgroup-spectra"
       - name: Bounds-checked wavefunction and representative-basis regressions
         run: |
           python3 -B tests/audit_runtime_regression.py \
@@ -169,6 +173,7 @@ jobs:
             ${{ runner.temp }}/csr-main-proof/*/stdout.log
             ${{ runner.temp }}/csr-main-proof/*/csr_matvec_bits.txt
             ${{ runner.temp }}/audit-physics-t*/**
+            ${{ runner.temp }}/audit-pointgroup-spectra/**
             ${{ runner.temp }}/audit-runtime/**
             ${{ runner.temp }}/scientific-applications/**
             ${{ runner.temp }}/audit-input-validation/**

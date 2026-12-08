@@ -192,6 +192,14 @@ jobs:
               --threads "$threads" --with-iterative --field-cache-variants
           done
 
+      - name: Independent little-group spectra and native checkpoint eigenvectors
+        shell: bash
+        run: |
+          set -eo pipefail
+          source /opt/intel/oneapi/setvars.sh > /dev/null 2>&1
+          python3 -B tests/audit_pointgroup_spectra.py \
+            --exe "$PWD/source/QS3ED2" --output "$RUNNER_TEMP/ifx-pointgroup-spectra"
+
       - name: Intel bounds-checked native runtime and basis tests
         shell: bash
         run: |
@@ -326,6 +334,7 @@ jobs:
             ${{ runner.temp }}/ifx-mkl-ldd.txt
             ${{ runner.temp }}/release-source-manifest.json
             ${{ runner.temp }}/ifx-physics-t*/**
+            ${{ runner.temp }}/ifx-pointgroup-spectra/**
             ${{ runner.temp }}/ifx-runtime/**
             ${{ runner.temp }}/scientific-applications/**
             ${{ runner.temp }}/ifx-blas-output/**
