@@ -38,6 +38,14 @@ separately from the GNU 13/14 baseline.
 The explicit Fortran interfaces require **LP64** integer arguments;
 ILP64 BLAS/LAPACK is not supported by these interfaces.
 
+Raw basis counts and representative labels are explicitly 64-bit, so their
+range does not depend on the compiler's default integer size. Leave default
+integers at 32 bits and omit `-i8`, `-fdefault-integer-8`, or equivalent global
+promotion flags. `configure` rejects an incompatible default integer model
+before testing libraries; direct source builds also have a compile-time guard.
+Reduced dimensions and library arguments must fit the LP64 limits. See
+[integer kinds and large basis labels](../development/integer-kinds.md).
+
 ## 2. Obtain and build the source
 
 ```bash

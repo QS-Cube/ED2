@@ -1,11 +1,11 @@
 program main
   !$ use omp_lib
-  use state_lists, only: get_cum_ltd_rep_combination,cum_ltd_rep_combination,allocate_lists_omp_SQ
+  use state_lists, only: get_cum_ltd_rep_combination,raw_basis_dimension,allocate_lists_omp_SQ
   use input_param, only: read_ip, NOS, NODmax, NODmin, local_NODmax, THS, ALG, re_wf, ene, psi, write_wf, &
     write_index_ene, read_wf, re_wf, wr_wf, cal_lm, cal_cf
   use eigen_solver, only: my_trlanczos_routines_complex, i_vec_min, i_vec_max, NOE, &
     read_input_TRLan, Full_diag_routines
-  use ham2vec, only: make_wk_loc_and_ele
+  use ham2vec, only: make_wk_loc_and_ele,current_cache_payload_bytes
   use lanczos, only: read_lanczos_para, lanczos_routines
   use get_expectation_values, only: get_lm, get_cf
   implicit none
@@ -17,15 +17,9 @@ program main
   write(*,'(" ### Store cum_ltd_rep_combination numbers. ")')
   call get_cum_ltd_rep_combination(NOS,NODmax,NODmin,local_NODmax)
   !
-  write(*,'(" ### Set THS. ")')
-  if(NODmax>0)then
-    THS = cum_ltd_rep_combination(NOS,NODmax)
-  else
-    THS = 1
-  end if
-  write(*,*) "  THS   = ", THS
-  !
-  if(THS < 0) stop "THS is bigger than the upper limit of 8-bite integer!"
+  write(*,'(" ### Set raw basis dimension (64-bit). ")')
+  ! THS is reserved for the reduced dimension used by the LP64 eigensolvers.
+  write(*,*) "  THS   = ", raw_basis_dimension()
   !
   write(*,'(" ### Allocate and Set arrays for state_list. ")')
   call allocate_lists_omp_SQ 
@@ -52,7 +46,7 @@ program main
       call read_lanczos_para
       !
       write(*,'(" ### Read wavefunctions. ")')
-      call read_wf(THS,1,1,1)
+      call read_wf(THS,1,1,1,current_cache_payload_bytes())
     end if
     !
   else if(ALG.eq.2 )then 
@@ -80,7 +74,7 @@ program main
         error stop 'TRLan restart observables require i_vec_min=1'
       !
       write(*,'(" ### Read wavefunctions. ")')
-      call read_wf(THS,i_vec_min,i_vec_max,NOE)
+      call read_wf(THS,i_vec_min,i_vec_max,NOE,current_cache_payload_bytes())
     end if
     !
   else if(ALG.eq.3)then

@@ -86,6 +86,12 @@ jobs:
           set -eo pipefail
           source /opt/intel/oneapi/setvars.sh > "$RUNNER_TEMP/intel-setvars-build.log" 2>&1
           autoreconf -vfi
+          if ./configure FC=ifx FCFLAGS="-O2 -qopenmp -i8" --with-lapack=mkl \
+            > "$RUNNER_TEMP/ifx-integer-model-rejection.log" 2>&1; then
+            echo "Global integer promotion was unexpectedly accepted" >&2
+            exit 1
+          fi
+          grep -q 'Remove global INTEGER promotion options' "$RUNNER_TEMP/ifx-integer-model-rejection.log"
           ./configure FC=ifx FCFLAGS="-O2 -qopenmp -fp-model precise -qmkl=sequential" \
             --with-lapack=mkl
           make -j2
@@ -105,6 +111,75 @@ jobs:
           python3 -B tests/verify_ex9.py
           python3 -B tests/test_ex9_legacy_projection.py
 
+      - name: Explicit int64 ranks and CSR offsets, LP64 boundaries and checkpoints
+        shell: bash
+        run: |
+          set -eo pipefail
+          source /opt/intel/oneapi/setvars.sh > /dev/null 2>&1
+          python3 -B tests/integer_kinds/validate_rank64.py \
+            --fc ifx --out "$RUNNER_TEMP/ifx-integer-ranks" --threads 2 --large --large-length 16
+          python3 -B tests/integer_kinds/checkpoint_roundtrip.py \
+            --fc ifx --flags="-O0 -g -check all -traceback" \
+            --out "$RUNNER_TEMP/ifx-integer-checkpoints"
+          python3 -B tests/integer_kinds/validate_cache_bounds.py \
+            --fc ifx --flags="-O0 -g -qopenmp -check all -traceback" \
+            --out "$RUNNER_TEMP/ifx-integer-cache-bounds"
+
+      - name: Bounded basis construction, V3 IO and solver capacity guards
+        shell: bash
+        run: |
+          set -eo pipefail
+          source /opt/intel/oneapi/setvars.sh > /dev/null 2>&1
+          python3 -B tests/capacity_basis_regression.py \
+            --fc ifx --flags="-O2 -qopenmp -fp-model precise -check all -traceback" \
+            --output "$RUNNER_TEMP/ifx-capacity-basis"
+          python3 -B tests/integer_kinds/capacity_checkpoint.py \
+            --fc ifx --flags="-O0 -g -check all -traceback" \
+            --out "$RUNNER_TEMP/ifx-capacity-checkpoint"
+          python3 -B tests/integer_kinds/capacity_solver.py \
+            --fc ifx --flags="-O0 -g -qopenmp -check all -traceback -qmkl=sequential" \
+            --libs="" --out "$RUNNER_TEMP/ifx-capacity-solver"
+      - name: Configurable lex limits and persistent symmetry memory
+        shell: bash
+        run: |
+          set -eo pipefail
+          source /opt/intel/oneapi/setvars.sh > /dev/null 2>&1
+          python3 -B tests/lex_limits_regression.py \
+            --fc ifx --flags="-O2 -qopenmp -fp-model precise -check all -traceback" \
+            --out "$RUNNER_TEMP/ifx-lex-limits"
+          python3 -B tests/lex_resource_memory.py \
+            --fc ifx --flags="-O2 -qopenmp -fp-model precise -check all -traceback -qmkl=sequential" \
+            --libs="" --out "$RUNNER_TEMP/ifx-lex-memory"
+          python3 -B tests/large_capacity/lex_capacity_test.py
+          python3 -B tests/large_capacity/lex_scale_test.py
+      - name: Current-source bounded end-to-end lex campaign smoke
+        shell: bash
+        env:
+          ED2_FC: ifx
+          ED2_FCFLAGS: '-O2 -qopenmp -fp-model precise -qmkl=sequential'
+          ED2_LIBS: ''
+        run: |
+          set -eo pipefail
+          source /opt/intel/oneapi/setvars.sh > /dev/null 2>&1
+          python3 -B tests/large_capacity/lex_capacity.py \
+            --profile smoke --out "$RUNNER_TEMP/ifx-lex-capacity-smoke" \
+            --memory-gib 2 --cpu-limit 2 --budget-seconds 600
+      - name: Frozen scaleup driver with dense oracle and returned-vector residual
+        shell: bash
+        env:
+          ED2_FC: ifx
+          ED2_FCFLAGS: '-O2 -qopenmp -fp-model precise -qmkl=sequential'
+          ED2_LIBS: ''
+        run: |
+          set -eo pipefail
+          source /opt/intel/oneapi/setvars.sh > /dev/null 2>&1
+          frozen_revision=c1ba7585b8479be6b0698cc1f55f3f8d7d473d11
+          git cat-file -e "$frozen_revision^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$frozen_revision"
+          git worktree add --detach "$RUNNER_TEMP/ed2-frozen-scaleup" "$frozen_revision"
+          test "$(git -C "$RUNNER_TEMP/ed2-frozen-scaleup" rev-parse HEAD)" = "$frozen_revision"
+          python3 -B "$RUNNER_TEMP/ed2-frozen-scaleup/tests/large_capacity/lex_scale.py" \
+            --profile smoke --out "$RUNNER_TEMP/ifx-lex-scale-smoke" \
+            --memory-gib 2 --cpu-limit 2 --budget-seconds 600
       - name: Independent physical operators vs NumPy (OpenMP 1 and 4)
         shell: bash
         run: |
@@ -117,6 +192,14 @@ jobs:
               --threads "$threads" --with-iterative --field-cache-variants
           done
 
+      - name: Independent little-group spectra and native checkpoint eigenvectors
+        shell: bash
+        run: |
+          set -eo pipefail
+          source /opt/intel/oneapi/setvars.sh > /dev/null 2>&1
+          python3 -B tests/audit_pointgroup_spectra.py \
+            --exe "$PWD/source/QS3ED2" --output "$RUNNER_TEMP/ifx-pointgroup-spectra"
+
       - name: Intel bounds-checked native runtime and basis tests
         shell: bash
         run: |
@@ -124,6 +207,19 @@ jobs:
           source /opt/intel/oneapi/setvars.sh > /dev/null 2>&1
           python3 -B tests/audit_runtime_regression.py \
             --fc ifx --output "$RUNNER_TEMP/ifx-runtime"
+
+      - name: Reproduce published scientific application inputs with native ifx ED2
+        shell: bash
+        run: |
+          set -eo pipefail
+          source /opt/intel/oneapi/setvars.sh > /dev/null 2>&1
+          python3 -B tests/scientific_applications/capture_build.py \
+            --source-root "$PWD" --exe "$PWD/source/QS3ED2" \
+            --out "$RUNNER_TEMP/application-build.json"
+          python3 -B tests/scientific_applications/run_native.py \
+            --exe "$PWD/source/QS3ED2" --source-root "$PWD" \
+            --build-info "$RUNNER_TEMP/application-build.json" \
+            --out "$RUNNER_TEMP/scientific-applications"
 
       - name: Native complex ZHEEVR and typed BLAS/LAPACK contract
         shell: bash
@@ -133,8 +229,8 @@ jobs:
           ifx -O2 -qopenmp -fp-model precise -qmkl=sequential -I source \
             -o "$RUNNER_TEMP/ifx-blas-contract" \
             tests/cpc_blas_lapack_contract_driver.f90 \
-            source/blas_lapack_interfaces.o source/input_param.o \
-            source/state_lists.o source/ham2vec.o source/eigen_solver.o
+            source/ed2_kinds.o source/blas_lapack_interfaces.o source/input_param.o \
+            source/lex_symmetry.o source/state_lists.o source/ham2vec.o source/eigen_solver.o
           mkdir -p "$RUNNER_TEMP/ifx-blas-output"
           ( cd "$RUNNER_TEMP/ifx-blas-output" && \
             OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \
@@ -161,8 +257,8 @@ jobs:
           source /opt/intel/oneapi/setvars.sh > /dev/null 2>&1
           ifx -O2 -qopenmp -fp-model precise -qmkl=sequential -I source \
             -o "$RUNNER_TEMP/ifx-csr-driver" \
-            tests/cpc_csr_matvec_driver.f90 source/input_param.o \
-            source/state_lists.o source/ham2vec.o
+            tests/cpc_csr_matvec_driver.f90 source/ed2_kinds.o source/input_param.o \
+            source/lex_symmetry.o source/state_lists.o source/ham2vec.o
           python3 -B tests/cpc_csr_main_regression.py \
             --driver "$RUNNER_TEMP/ifx-csr-driver" \
             --output "$RUNNER_TEMP/ifx-csr-proof" \
@@ -171,6 +267,28 @@ jobs:
             --driver "$RUNNER_TEMP/ifx-csr-driver" \
             --output "$RUNNER_TEMP/ifx-partial-cache-proof" \
             --sizes 4,6,8 --threads 1,4 --timeout 180
+
+      - name: Direct CSR batch sizing and single-generation scratch storage
+        shell: bash
+        run: |
+          set -eo pipefail
+          source /opt/intel/oneapi/setvars.sh > /dev/null 2>&1
+          python3 -B tests/cpc_csr_direct_build_regression.py \
+            --driver "$RUNNER_TEMP/ifx-csr-driver" \
+            --output "$RUNNER_TEMP/ifx-direct-csr-proof" \
+            --sizes 4,6,8 --threads 1,4 \
+            --models real_xyz,complex_dm,u1_xxz,full_tensor --timeout 180
+
+      - name: Cached Hamiltonian hot-path and empty-occupation edge cases
+        shell: bash
+        run: |
+          set -eo pipefail
+          source /opt/intel/oneapi/setvars.sh > /dev/null 2>&1
+          python3 -B tests/cpc_cache_hotpath_regression.py \
+            --driver "$RUNNER_TEMP/ifx-csr-driver" \
+            --output "$RUNNER_TEMP/ifx-cache-hotpath-proof" \
+            --threads 1,4 --timeout 180
+          test -s "$RUNNER_TEMP/ifx-cache-hotpath-proof/summary.json"
 
       - name: Source distribution compatibility with ifx/oneMKL
         shell: bash
@@ -199,17 +317,35 @@ jobs:
         with:
           name: intel-ifx-oneapi-mkl-lp64-evidence
           path: |
+            ${{ runner.temp }}/ifx-lex-limits/audit.json
+            ${{ runner.temp }}/ifx-lex-limits/source_snapshot/
+            ${{ runner.temp }}/ifx-lex-memory/**
+            ${{ runner.temp }}/ifx-lex-capacity-smoke.tar.gz
+            ${{ runner.temp }}/ifx-lex-scale-smoke.tar.gz
+            ${{ runner.temp }}/ifx-capacity-basis/audit.json
+            ${{ runner.temp }}/ifx-capacity-checkpoint/**
+            ${{ runner.temp }}/ifx-capacity-solver/**
+            ${{ runner.temp }}/ifx-integer-model-rejection.log
+            ${{ runner.temp }}/ifx-integer-ranks/**
+            ${{ runner.temp }}/ifx-integer-checkpoints/**
+            ${{ runner.temp }}/ifx-integer-cache-bounds/**
             ${{ runner.temp }}/intel-setvars*.log
             ${{ runner.temp }}/ifx-version.txt
             ${{ runner.temp }}/ifx-mkl-ldd.txt
             ${{ runner.temp }}/release-source-manifest.json
             ${{ runner.temp }}/ifx-physics-t*/**
+            ${{ runner.temp }}/ifx-pointgroup-spectra/**
             ${{ runner.temp }}/ifx-runtime/**
+            ${{ runner.temp }}/scientific-applications/**
             ${{ runner.temp }}/ifx-blas-output/**
             ${{ runner.temp }}/ifx-input-validation/**
             ${{ runner.temp }}/ifx-lanczos-shift/**
             ${{ runner.temp }}/ifx-csr-proof/**
             ${{ runner.temp }}/ifx-partial-cache-proof/**
+            ${{ runner.temp }}/ifx-direct-csr-proof/summary.json
+            ${{ runner.temp }}/ifx-direct-csr-proof/*/stdout.log
+            ${{ runner.temp }}/ifx-cache-hotpath-proof/summary.json
+            ${{ runner.temp }}/ifx-cache-hotpath-proof/*/stdout.log
             config.log
             tests/test-suite.log
             tests/*.long.log

@@ -65,6 +65,23 @@ and is verified separately from GNU. Use conservative
 [installation guide](docs/getting-started/installation.md) for the exact
 commands. ILP64 libraries are incompatible with the declared LP64 interfaces.
 
+Raw basis counts and representative labels use explicit 64-bit integers.
+CSR row offsets and retained-entry positions also use explicit 64-bit integers.
+Site indices, reduced matrix indices, and BLAS/LAPACK arguments remain 32-bit;
+the raw state count and CSR entry total can therefore exceed `2^31-1`
+without an ILP64 library, within the checked allocation limits.
+Do not add `-i8` or `-fdefault-integer-8`: global default-integer promotion is
+rejected with an early diagnostic. See the
+[integer kinds and large basis guide](docs/development/integer-kinds.md)
+for limits, checked conversions, and checkpoint compatibility.
+
+For large single-node jobs, [near-int32 capacity](docs/development/near-int32-capacity.md)
+documents an optional count-then-fill basis builder, bounded V3 checkpoint
+verification, per-phase allocation guards, a geometry-independent memory
+planner, and the one-job PRESTO qualification. The 32-bit endpoint is a
+representation limit; available memory and the selected solver determine
+which dimensions can actually run.
+
 The audit used Debian 13/GNU Fortran 14.2 and system BLAS/LAPACK. The repository
 CI also exercises GNU Fortran 13 and 14 on Ubuntu 24.04; this is not a blanket
 claim of portability to all compilers and platforms.
@@ -175,7 +192,8 @@ and reference-check results. Consult
 [release qualification](docs/reference/release-qualification.md), and
 [CITATION.cff](CITATION.cff). Until a versioned archival DOI is available, cite
 the repository with the full commit hash used for the calculation. The first approved software version is `v1.0.0`; `CITATION.cff` records
-the version and the agreed publication date. These fields alone do **not**
+the version. An unpublished candidate omits `date-released`; add the actual
+publication date for the final reviewed release. These fields alone do **not**
 prove that a Git tag or GitHub Release has actually been issued. Check the
 [tags](https://github.com/QS-Cube/ED2/tags) and
 [releases](https://github.com/QS-Cube/ED2/releases), and confirm the tag's
@@ -185,7 +203,9 @@ the full Git commit used instead. See the
 
 ## License and maintainers
 
-The repository uses the [MIT License](LICENSE).
+The repository uses the [MIT License](LICENSE). Apache-2.0 is a proposed
+future license for review, not an effective change; see the
+[license transition review](docs/reference/license-transition.md).
 Maintainers listed here are Hiroshi Ueda and Daisuke Yamamoto; contributor
 citation metadata is provided in `CITATION.cff`.
 

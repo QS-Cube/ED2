@@ -1,0 +1,67 @@
+{
+  "schema": "ed2-hxbracket-reviewed-tables-v1",
+  "qualification": "DIAGNOSTIC_GLOBAL_ANCHORS_FAILED",
+  "source_commit": "138162edcf22b88eb997201a97bd1e86f2555327",
+  "source_archive_sha256": "b3885f77966fa76411ab37f5e64d32f9129e8d55b1a5eefbbb8ee9a2bc70e921",
+  "source_manifest_sha256": "7c87e070e3ae8ca5a3352e90e85f8621e9ba5d7a9561d3d08002cc2b49bf0a4d",
+  "job": "31838.jpmjpr1911",
+  "archive_sha256": "17d47a2e4e993da0670d04b6f5e7a66c4c6ae3fb75f8a00109bb72ab09678c52",
+  "kit_sha256": "379b903f7575633a05bbaa65f91471a0a4601e4638edafbbe10bee516e730e6e",
+  "prior_job": "31802.jpmjpr1911",
+  "prior_archive_sha256": "b14fb976d1c39396a02eb1b8d03cd5f1d731edbb6b31048c92d71460b1f112b9",
+  "prior_L10_matching_proof_receipts": 3,
+  "normalized_csv_sha256": {
+    "brackets": "305ff25797c12ddf8ec0fede58a40d148c23bb8f2ce866a188dd26250f8d58e9",
+    "numa-residency": "d2ac3cb1f7194e1e8828510eb2f5b6eca3ee968bc86da2eaa7e16993e72238bd",
+    "timing-blocks": "d16f9979ee05aa81f1c36968158f54541a489b201e8a5fefabe8668de9f5a5ad",
+    "timings": "177a35e0c7703cb86415818f7cd6a588ab5a1259a52132a874e2fbf88b0a5034"
+  },
+  "audit": {
+    "source_files": 397,
+    "kit_files": 54,
+    "compiled_sources": 8,
+    "binaries": 2,
+    "stored_oracle_values": 102,
+    "max_oracle_error_J": 2.5421149729252077e-13,
+    "raw_numa_files": 93,
+    "independent_builds": 3,
+    "visits": 45,
+    "eligible_visits": 44,
+    "blocks": 225,
+    "duration_eligible_blocks": 224,
+    "pairs": 18,
+    "eligible_pairs": 12,
+    "global_anchors": {
+      "1": {
+        "eligible": 7,
+        "total": 9,
+        "spread": 1.1751706260368866,
+        "pass": false
+      },
+      "8": {
+        "eligible": 5,
+        "total": 9,
+        "spread": 1.0357645868973948,
+        "pass": false
+      }
+    }
+  },
+  "runtime": {
+    "host": "node02",
+    "cpu": "Xeon Platinum 9242",
+    "physical_cores": 96,
+    "numa_nodes": 4,
+    "omp_places": "cores",
+    "omp_proc_bind": "spread",
+    "omp_dynamic": false,
+    "omp_wait_policy": "PASSIVE",
+    "blas_threads": 1,
+    "build_threads": 96
+  },
+  "limitations": [
+    "All four CSVs are exact archived/readback tables except CRLF normalized to LF. Original raw archive and executable bytes are not distributed in this commit. Original archive replay regenerated nine audit/data files byte for byte.",
+    "Retained proof receipts match job 31802; deleted complete basis/CSR/Hx arrays and linked library bytes are unavailable. Rechecking the four CSVs is not native execution or raw archive replay.",
+    "VMA records concern largest anonymous mapping, not identified arrays or memory traffic. Snapshots surround whole visits including stabilization/calibration. No causal NUMA attribution.",
+    "Neither anchor passed global reproducibility; no unconditional strong-scaling claim. Original 31802 and 31838 protocols remain distinct. No eigensolve timed."
+  ]
+}

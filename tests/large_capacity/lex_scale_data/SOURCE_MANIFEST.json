@@ -1,0 +1,50 @@
+{
+  "base_main_commit": "e50f13767778321644d02a63782eb6d5d1ab4ed5",
+  "local_qualification": {
+    "control_tests": 19,
+    "final_wrapper_smoke": "PASS",
+    "large_PRESTO": "NOT_RUN",
+    "local_L16": "PASS separate native",
+    "local_L8": "PASS",
+    "new_harness_ci": "NOT_RUN"
+  },
+  "local_test_note": "Initial legacy short child timeout test was flaky under loaded local container; changed test-only deadline from 0.15 to 2 s. Combined pilot interrupted by tool timeout; L8 passed in pilot and L16 passed in separate exact native run. New harness not yet PRESTO tested.",
+  "overlay_files": [
+    "tests/large_capacity/lex_scale.py",
+    "tests/large_capacity/lex_scale_driver.f90",
+    "tests/large_capacity/lex_scale_test.py",
+    "tests/large_capacity/lex_capacity.py",
+    "tests/large_capacity/lex_capacity_pbs.py",
+    "README_PRESTO_JA.md",
+    "validation/planned-capacity.json",
+    "validation/presto-31700-reference.json",
+    "validation/previous-source-manifest.json",
+    "tests/large_capacity/lex_capacity_test.py"
+  ],
+  "package": "ED2_PRESTO_LEX_SCALEUP_20261207",
+  "prior_ci": {
+    "qualified_head": "1a031dd65863746d67066e9ce8a0e4aaa4f1f939",
+    "receipt": "validation/github-actions.json",
+    "receipt_sha256": "8bc24f04ce986b6403628ab58273cece097ea396be8c8a22f63ca3637f656156",
+    "status": "PASS"
+  },
+  "prior_ci_scope": "PR 64 production source only; scale-up harness is a new local overlay, not qualified by prior CI",
+  "prior_presto": {
+    "archive_sha256": "cf784210592db78bdb20f44a1ae11a4556f5674f794f9d2477402defc95dc3ea",
+    "jobid": "31700.jpmjpr1911"
+  },
+  "production_source_sha256": {
+    "source/blas_lapack_interfaces.f90": "ff77ce20c7c4fa671cc59b08bc3d78fbe310f4de2ace72886563f9433643247c",
+    "source/ed2_kinds.f90": "43f782f2d999272f0d0b518e8f319d38615b2c976d5cf6f08e37658bb0cdb230",
+    "source/eigen_solver.f90": "91c8009c54aecc9eec26b8c567c36968a39f2dc87a7b249d4c7e3158fd26664d",
+    "source/get_expectation_values.f90": "eeff5ade0898d7da07ca6da139ce160d89345f6f5c6e442ca2bf357837249869",
+    "source/ham2vec.f90": "dbb17b65cd20c1a45022f318ae41323992c1121c6dc904a51305c46da6eda526",
+    "source/input_param.f90": "bb0fe12c9b5bdc0e63c607c217da1a3ec622c3af3caaca2fe310b47ed543749d",
+    "source/lanczos.f90": "44f267182c8af06fec7ed5b50afc4debd31730762efa7978c9e578523a1c5ec7",
+    "source/lex_symmetry.f90": "773fa3b142722ffaca7826f3ccb85baa8272b124986d146c679c7014361b96fe",
+    "source/main.f90": "792694cc96fe156ce452f7f9e724c274d4f1728cfeeddd8ba1e3ecb823400e9b",
+    "source/state_lists.f90": "fcf43df106639e6238784bd8c26be3e115bb71c22b976292a6e3696a34dc37f2"
+  },
+  "production_source_unchanged": true,
+  "qualification": "Large PRESTO cases pending; local small tests recorded separately"
+}

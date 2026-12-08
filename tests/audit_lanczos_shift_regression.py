@@ -13,7 +13,8 @@ import os
 from pathlib import Path
 import struct
 import subprocess
-import sys
+
+from native_checkpoint import checkpoint_payload
 
 
 DIAGNOSTIC = 'Lanczos numerical near-breakdown cannot certify an invariant subspace'
@@ -62,15 +63,9 @@ lnc_ene_conv=1d-14,minitr=1,maxitr=100,itrint=1
 
 
 def norm_of_native_checkpoint(path, dim):
-    data = path.read_bytes()
-    for marker in (4, 8):
-        if (len(data) == dim * 16 + 2 * marker
-                and int.from_bytes(data[:marker], sys.byteorder, signed=True) == dim * 16
-                and data[:marker] == data[-marker:]):
-            numbers = struct.unpack(f'={2 * dim}d', data[marker:-marker])
-            assert all(math.isfinite(x) for x in numbers)
-            return sum(x * x for x in numbers)
-    raise AssertionError('Unrecognized native checkpoint record layout')
+    payload = checkpoint_payload(path.read_bytes(), dim)
+    numbers = struct.unpack(f'={2 * dim}d', payload)
+    return sum(x * x for x in numbers)
 
 
 def main():

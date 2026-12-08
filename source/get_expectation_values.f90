@@ -36,7 +36,7 @@ contains
     write(*,'(" ### write ouput/local_mag.dat. ")')
     open(10,file=trim(adjustl(OUTDIR))//'local_mag.dat',position='append')
     do j = 1, NOS
-      write(10,'(i8,10000es23.15)') j, ( expe_lm(1:3,j,k), k=1, nvec )
+      write(10,'(i8,10000es24.15e3)') j, ( expe_lm(1:3,j,k), k=1, nvec )
     end do
     close(10)
     !
@@ -66,10 +66,10 @@ contains
     open(10,file=trim(adjustl(OUTDIR))//'two_body_cf_z+-.dat',position='append')
     do j = 1, NO_two_cf
       if(swap_list(j))then
-        write(10,'(2i8,10000es23.15)') p_two_cf(2:1:-1,j), &
+        write(10,'(2i8,10000es24.15e3)') p_two_cf(2:1:-1,j), &
           ( expe_cf(t_order(1:9),j,k), k=1, nvec )
       else
-        write(10,'(2i8,10000es23.15)') p_two_cf(1:2,j), ( expe_cf(1:9,j,k), k=1, nvec )
+        write(10,'(2i8,10000es24.15e3)') p_two_cf(1:2,j), ( expe_cf(1:9,j,k), k=1, nvec )
       end if
     end do
     close(10)
@@ -78,7 +78,7 @@ contains
     open(10,file=trim(adjustl(OUTDIR))//'two_body_cf_xyz.dat',position='append')
     do j = 1, NO_two_cf
       if(swap_list(j))then
-        write(10,'(2i8,10000es23.15)') p_two_cf(2:1:-1,j), ( &
+        write(10,'(2i8,10000es24.15e3)') p_two_cf(2:1:-1,j), ( &
           dble( ( expe_cf(9,j,k)+expe_cf(8,j,k)+expe_cf(6,j,k)+expe_cf(5,j,k) )*0.25d0 ), & ! 1
           dble( ( expe_cf(9,j,k)+expe_cf(8,j,k)-expe_cf(6,j,k)-expe_cf(5,j,k) )*(0.0d0,-0.25d0) ), & !4
           dble( ( expe_cf(3,j,k)+expe_cf(2,j,k) )*0.5d0 ), & !7
@@ -90,7 +90,7 @@ contains
           dble( ( expe_cf(1,j,k) ) ), & !9
           k = 1, nvec )
       else
-        write(10,'(2i8,10000es23.15)') p_two_cf(1:2,j), ( &
+        write(10,'(2i8,10000es24.15e3)') p_two_cf(1:2,j), ( &
           dble( ( expe_cf(9,j,k)+expe_cf(8,j,k)+expe_cf(6,j,k)+expe_cf(5,j,k) )*0.25d0 ), & ! 1
           dble( ( expe_cf(9,j,k)-expe_cf(8,j,k)+expe_cf(6,j,k)-expe_cf(5,j,k) )*(0.0d0,-0.25d0) ), & !2
           dble( ( expe_cf(7,j,k)+expe_cf(4,j,k) )*0.5d0 ), & !3

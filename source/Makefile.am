@@ -1,7 +1,9 @@
 bin_PROGRAMS = QS3ED2
 CLEANFILES = *.mod
-QS3ED2_SOURCES = blas_lapack_interfaces.f90 \
+QS3ED2_SOURCES = ed2_kinds.f90 \
+              blas_lapack_interfaces.f90 \
               input_param.f90 \
+              lex_symmetry.f90 \
               state_lists.f90 \
               ham2vec.f90 \
               lanczos.f90 \
@@ -13,8 +15,9 @@ QS3ED2_SOURCES = blas_lapack_interfaces.f90 \
 # Fortran module dependency order (required for parallel build)
 # ------------------------------------------------------------
 # input_param.f90 -> input_param.mod
+input_param.o blas_lapack_interfaces.o: ed2_kinds.o
 # state_lists.f90 uses input_param
-state_lists.o: input_param.o
+state_lists.o: ed2_kinds.o input_param.o lex_symmetry.o
 
 # ham2vec uses state_lists (+ likely input_param indirectly)
 ham2vec.o: input_param.o state_lists.o

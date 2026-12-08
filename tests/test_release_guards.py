@@ -39,12 +39,15 @@ class ReleaseMetadataTests(unittest.TestCase):
 
     def test_checked_out_release_tag_metadata_if_versioned(self):
         # Tag-mode qualification must be tested against the actual checkout,
-        # not only synthetic CFF fixtures. Development/candidate branches
-        # without a release date are intentionally exempt from tag mode.
+        # not only synthetic CFF fixtures. An actual unpublished checkout
+        # must reject tag mode rather than merely skipping the check.
         checkout = HERE.parent
         current = metadata.validate(checkout, None)
         if current["mode"] != "versioned_metadata":
-            self.skipTest("Full version/date metadata not yet present")
+            tag = "v" + current.get("version", current.get("autotools_package_version", "1.0.0"))
+            with self.assertRaises(ValueError):
+                metadata.validate(checkout, tag)
+            return
         tag = "v" + current["version"]
         tagged = metadata.validate(checkout, tag)
         self.assertEqual(tagged["mode"], "tag_metadata")
@@ -129,6 +132,7 @@ class ArchiveTests(unittest.TestCase):
             "tests/check_release_metadata.py": (HERE / "check_release_metadata.py").read_text(),
             "tests/release_archive_preflight.py": (HERE / "release_archive_preflight.py").read_text(),
             "docs/getting-started/installation.md": "# Installation\n",
+            "scripts/evidence/build_figures.py": "# scientific figure reproduction fixture\n",
             "script_chain/Makefile.am": "noinst_PROGRAMS = mk_input\n",
             "script_chain/mk_input.f90": "! generator fixture\n",
             "script_chain/input_param.dat": "input fixture\n",
@@ -210,6 +214,11 @@ class ArchiveTests(unittest.TestCase):
     def test_missing_solver_rejected(self):
         self.pack(omit=("source/ham2vec.f90",))
         with self.assertRaisesRegex(ValueError, "source/ham2vec.f90"):
+            self.audit()
+
+    def test_missing_scientific_figure_pipeline_rejected(self):
+        self.pack(omit=("scripts/evidence/build_figures.py",))
+        with self.assertRaisesRegex(ValueError, "scripts/evidence/build_figures.py"):
             self.audit()
 
     def test_tampered_solver_archive_rejected(self):

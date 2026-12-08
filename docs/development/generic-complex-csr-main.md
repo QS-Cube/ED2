@@ -21,7 +21,7 @@ The option is OFF by default (`unset` or `0`). The program
 requires `wk_dim == THS`, a **fully cached** Hamiltonian.
 It fails closed if a partial cache is requested, the setting is
 not literally `0` or `1`, a target is outside the basis,
-the row offset would overflow the default 32-bit integer,
+the int64 row offset or cache byte accounting would overflow,
 or an allocation fails.
 
 This option applies to both **exactly real** and **genuinely
@@ -47,10 +47,13 @@ allocation. The native startup output reports:
 
     Hamiltonian action: csr-complex cache entries=N, extra_bytes=B
 
-The additional storage is `4*(THS+1)+20*N` bytes when default
-`integer` is 32 bits and `complex(8)` is 128 bits. The source
-computes actual storage bytes with `storage_size` rather than
-hardcoding these sizes in the executable.
+The current explicit-kind source uses `8*(THS+1)+20*N` bytes:
+int64 row pointers, int32 column indices, and 128-bit complex coefficients.
+The source derives element sizes with `storage_size` and checks byte
+arithmetic before allocation. CSR entry totals can exceed `2^31-1` while
+reduced dimensions and LP64 library arguments remain int32. See
+[integer kinds and allocation limits](integer-kinds.md#library-and-allocation-boundaries).
+The original integration below used four-byte row pointers.
 
 ## Scientific integration proof
 

@@ -23,12 +23,22 @@ EXTRA_DIST = \
   CITATION.cff \
   mkdocs.yml \
   .readthedocs.yaml \
+  docs/development/certified-lex-basis.md \
+  docs/development/exact-lex-setup-v5.md \
+  docs/development/lex-resource-limits.md \
+  docs/development/lex-capacity-presto.md \
+  docs/development/lex-scaleup-reproduction.md \
   docs/development/coefficient-certified-cache-cap-main.md \
   docs/development/csr-release-padded-main.md \
   docs/development/direct-complex-csr-two-pass.md \
+  docs/development/direct-complex-csr-spool.md \
+  docs/development/cached-hamiltonian-hotpaths.md \
   docs/development/generic-complex-csr-main.md \
   docs/development/lazy-matvec-scratch-main.md \
   docs/development/typed-blas-lapack-main.md \
+  docs/development/integer-kinds.md \
+  docs/development/near-int32-capacity.md \
+  docs/development/presto-capacity.md \
   docs/examples/chain.md \
   docs/examples/cubic.md \
   docs/examples/cubic_sp_HB.md \
@@ -46,8 +56,14 @@ EXTRA_DIST = \
   docs/reference/citation-versioning.md \
   docs/reference/backend-validation.md \
   docs/reference/release-qualification.md \
+  docs/reference/license-transition.md \
+  docs/reference/license-inventory-a5854d8.csv \
   docs/requirements.txt \
   docs/theory/algorithms.md \
+  docs/theory/symmetry-adapted-basis.md \
+  docs/theory/hamiltonian-construction.md \
+  docs/theory/iterative-solvers.md \
+  docs/theory/numerical-reproducibility.md \
   docs/user-guide/input-format.md \
   docs/user-guide/outputs.md \
   docs/user-guide/performance-and-memory.md \
@@ -55,6 +71,44 @@ EXTRA_DIST = \
   docs/vp/mixed_spin_chain.svg \
   docs/vp/mixed_spin_plateau.md \
   docs/vp/symmetry_breaking_response.md \
+  docs/vp/benchmark-methodology.md \
+  docs/vp/data/basis-v5-31552-31554-summary.csv \
+  docs/vp/data/basis-v5-31552-runs.csv \
+  docs/vp/data/basis-v5-31553-runs.csv \
+  docs/vp/data/basis-v5-31554-runs.csv \
+  docs/vp/data/basis-v5-31553-paired.csv \
+  docs/vp/data/basis-v5-31552-31554-provenance.json \
+  scripts/evidence/check_basis_v5_summary.py \
+  docs/vp/data/hxbracket-31838-brackets.csv \
+  docs/vp/data/hxbracket-31838-numa-residency.csv \
+  docs/vp/data/hxbracket-31838-timing-blocks.csv \
+  docs/vp/data/hxbracket-31838-timings.csv \
+  docs/vp/data/hxbracket-31838-provenance.json \
+  scripts/evidence/check_hxbracket_31838.py \
+  docs/vp/data/stage14-trials.csv \
+  docs/vp/data/stage14-summary.csv \
+  docs/vp/data/stage14-pairs.csv \
+  docs/vp/data/stage14-31851-trials.csv \
+  docs/vp/data/stage14-31851-summary.csv \
+  docs/vp/data/stage14-31851-pairs.csv \
+  docs/vp/data/stage14-provenance.json \
+  scripts/evidence/check_stage14.py \
+  docs/vp/basis-construction.md \
+  docs/vp/hamiltonian-caching.md \
+  docs/vp/openmp-scaling.md \
+  docs/vp/single-node-capacity.md \
+  docs/vp/data/capacity-node384-20261207.json \
+  docs/vp/lex-capacity-results.md \
+  docs/vp/data/lex-capacity-node384-20261207.json \
+  docs/vp/lex-scaleup-results.md \
+  docs/vp/data/lex-scaleup-node384-20261207.json \
+  docs/vp/data/wkdim-31789-trials.csv \
+  docs/vp/data/wkdim-31789-hx-blocks.csv \
+  docs/vp/data/wkdim-31789-summary.csv \
+  docs/vp/data/wkdim-31789-validation.json \
+  docs/vp/wkdim_31789_coverage.svg \
+  docs/vp/wkdim_31789_full_cache.svg \
+  scripts/evidence/check_wkdim_31789.py \
   docs/vp/wk_dim_scaling.md \
   docs/vp/wk_dim_scaling.png \
   docs/vp/wk_dim_scaling.svg \
@@ -186,4 +240,10 @@ EXTRA_DIST = \
   examples/ref_data/triangular/output.dat \
   examples/ref_data/triangular/two_body_cf_xyz.dat \
   examples/ref_data/triangular/two_body_cf_z+-.dat \
-  input/input.dat
+  input/input.dat \
+  docs/vp/native-application-reproduction.md \
+  docs/vp/reproducible-figures.md \
+  docs/reference/release-candidate-plan.md \
+  scripts/evidence/build_figures.py \
+  scripts/evidence/normalize.py \
+  scripts/evidence/render.py

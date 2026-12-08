@@ -19,18 +19,50 @@ optional complex-CSR/partial-cache Hamiltonian actions.
 - Independent small-system spin-operator and dense-H comparisons, complex
   BLAS/LAPACK ABI tests and native runtime/invalid-input regressions.
 - GNU Fortran 13/14 with LP64 BLAS/LAPACK; Intel oneAPI ifx 2026.2.0
-  with oneMKL (sequential LP64), as recorded in the CI logs.
+  and 2026.2.1 with oneMKL (sequential LP64), in distinct source-pinned
+  CI records.
+- The extended little-group audit passed 444 expected native outcomes
+  across GNU 13.3, GNU 14.2 and ifx 2026.2.1 at development-fork PR #83:
+  360 dense solves, 72 iterative solves and 12 controlled empty-sector
+  rejections. Maximum independently reconstructed raw-space residuals
+  were 1.775e-14 (dense) and 1.516e-8 (iterative) in the tested fixture
+  energy units. See the [source-pinned compiler and physics evidence](docs/reference/backend-validation.md#independent-little-group-qualification-8-december-2026).
+  These small-system results do not establish a general solver residual
+  guarantee or certify the eventual release SHA.
 - Unpacked `make distcheck` and SHA-256 checks for all author-maintained
   release inputs and generated build files.
 - A separate full 1000-site, three-magnon, specified-symmetry-sector
   `ex9` reproduction with one energy, 1000 magnetizations and nine
   two-body correlations in each output format. The Ubuntu/Debian full
   runs use the same algorithm, not independent numerical implementations.
+  PRESTO job 31877 reproduced the full example at the unpublished fork
+  commit `954e3e20cdf36a0737915d773a043842bf4d7e70` with GNU Fortran 8.5.0,
+  16 configured OpenMP threads and one configured BLAS worker. The
+  independent Burnside count gives 23,719 symmetry representatives;
+  the complete local and both correlation tables passed their checks.
+  This is evidence for that snapshot, not for the eventual release SHA.
+- Source-pinned PRESTO configuration, basis, cache, H-action and capacity
+  measurements with distinct timing scopes and explicit qualification
+  limits; see the [benchmark methodology](docs/vp/benchmark-methodology.md).
 
 See [compiler validation](docs/reference/backend-validation.md) and
 [release qualification](docs/reference/release-qualification.md) for exact
 source revisions, CI runs, solver residuals, benchmark limits and raw
 vs historically projected ladder-correlation comparisons.
+
+## License and source boundary
+
+The development candidate remains MIT-licensed. Apache-2.0 is the preferred
+future license candidate under a separate rights and notice review; it is not
+an effective change. See the [license transition proposal](docs/reference/license-transition.md).
+The final versioned release must state its actual approved license and
+preserve all applicable historical and third-party notices.
+
+The [candidate qualification procedure](docs/reference/release-candidate-plan.md)
+distinguishes path-filtered development CI from the full set of checks on the
+frozen publication candidate. A successful metadata-only change does not
+automatically run the full native ex9 example. Retain the run receipts for
+the final checkout before publishing the version tag.
 
 ## Important limitations
 
@@ -73,7 +105,8 @@ python3 -B tests/release_archive_preflight.py \
 The versioned source archive and SHA-256 manifest must match the *final
 tagged commit*. GitHub automatic source snapshots are not substitutes
 for the separately tested Autotools source archive. See
-[CITATION.cff](CITATION.cff) for the approved version/date; use a Zenodo
+[CITATION.cff](CITATION.cff) for the approved version and, once fixed, the
+actual publication date; use a Zenodo
 DOI or CPC article DOI **only after it is actually issued**.
 
 ## Historical program materials

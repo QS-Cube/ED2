@@ -3,7 +3,9 @@ PROGS   = ../QS3.exe
 
 #using source code
 SRC     = \
+blas_lapack_interfaces.f90 \
 input_param.f90 \
+lex_symmetry.f90 \
 state_lists.f90 \
 ham2vec.f90 \
 lanczos.f90 \
@@ -50,3 +52,11 @@ $(PROGS):$(OBJ)
 
 clean: 
 	rm -f $(OBJ) $(OBJ:.o=.mod) ./$(PROGS)
+
+# Explicit module order also permits parallel make.
+state_lists.o: input_param.o lex_symmetry.o
+ham2vec.o: input_param.o state_lists.o
+lanczos.o: input_param.o ham2vec.o blas_lapack_interfaces.o
+eigen_solver.o: input_param.o ham2vec.o blas_lapack_interfaces.o
+get_expectation_values.o: input_param.o ham2vec.o
+main.o: input_param.o state_lists.o ham2vec.o lanczos.o eigen_solver.o get_expectation_values.o

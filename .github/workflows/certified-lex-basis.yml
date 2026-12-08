@@ -1,0 +1,135 @@
+name: Certified lex basis and physical equivalence
+
+on:
+  pull_request:
+    paths:
+      - 'source/**'
+      - 'tests/lex_basis/**'
+      - 'tests/lex_setup_v5/**'
+      - 'tests/audit_basis_symmetry*'
+      - 'tests/capacity_basis*'
+      - 'tests/lex_limits*'
+      - 'tests/lex_resource_memory*'
+      - 'tests/large_capacity/lex_capacity*'
+      - 'tests/large_capacity/lex_scale*'
+      - 'tests/large_capacity/lex_scale_data/**'
+      - '.github/workflows/certified-lex-basis.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'source/**'
+      - 'tests/lex_basis/**'
+      - 'tests/lex_setup_v5/**'
+      - 'tests/capacity_basis*'
+      - 'tests/lex_limits*'
+      - 'tests/lex_resource_memory*'
+      - 'tests/large_capacity/lex_capacity*'
+      - 'tests/large_capacity/lex_scale*'
+      - 'tests/large_capacity/lex_scale_data/**'
+      - '.github/workflows/certified-lex-basis.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  certified-lex:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        gnu: [13, 14]
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install GNU Fortran and independent eigensolver reference
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y gfortran-${{ matrix.gnu }} python3-numpy liblapack-dev libblas-dev
+      - name: Recover the verified colex v3 source baseline
+        run: |
+          mkdir -p "$RUNNER_TEMP/frozen-v3"
+          for file in input_param.f90 state_lists.f90 ham2vec.f90; do
+            git show "8a5ebf26f40658ea7e6656d57b26e450c2bed336:source/$file" > "$RUNNER_TEMP/frozen-v3/$file"
+          done
+      - name: Exhaustive group, basis, phases, all matrix paths and checkpoint guards
+        run: |
+          python3 -B tests/lex_basis/validate_v4.py \
+            --source "$PWD/source" --baseline-source "$RUNNER_TEMP/frozen-v3" \
+            --out "$RUNNER_TEMP/lex-validation" --fc gfortran-${{ matrix.gnu }}
+      - name: Recover the verified lex v4 source baseline
+        run: |
+          mkdir -p "$RUNNER_TEMP/frozen-v4"
+          for file in input_param.f90 lex_symmetry.f90 state_lists.f90 ham2vec.f90; do
+            git show "d5c8518d8d5347332e16c0d135902507dab6423f:source/$file" > "$RUNNER_TEMP/frozen-v4/$file"
+          done
+      - name: Check exact setup, representative, transporter and collision equivalence
+        run: |
+          python3 -B tests/lex_setup_v5/validate_setup_v5.py \
+            --source "$PWD/source" --baseline-source "$RUNNER_TEMP/frozen-v4" \
+            --out "$RUNNER_TEMP/lex-setup-v5" --fc gfortran-${{ matrix.gnu }}
+      - name: Preserve the existing ordered-word contract
+        run: python3 -B tests/audit_basis_symmetry.py --fc gfortran-${{ matrix.gnu }}
+      - name: Near-int32 basis endpoints and bounded-memory construction
+        run: |
+          mkdir -p "$RUNNER_TEMP/frozen-capacity-main"
+          for file in ed2_kinds.f90 input_param.f90 lex_symmetry.f90 state_lists.f90; do
+            git show "924f181677146b1f533a86a2c45b64cd14e9eb10:source/$file" > "$RUNNER_TEMP/frozen-capacity-main/$file"
+          done
+          python3 -B tests/capacity_basis_regression.py \
+            --source "$PWD/source" --baseline-source "$RUNNER_TEMP/frozen-capacity-main" \
+            --output "$RUNNER_TEMP/capacity-basis" --fc gfortran-${{ matrix.gnu }}
+      - name: Configurable lex limits and persistent symmetry memory
+        run: |
+          mkdir -p "$RUNNER_TEMP/frozen-lex-capacity-main"
+          for file in ed2_kinds.f90 input_param.f90 lex_symmetry.f90 state_lists.f90; do
+            git show "d5e4b5f55725987424dba0a311e8138bbb8ee523:source/$file" > "$RUNNER_TEMP/frozen-lex-capacity-main/$file"
+          done
+          python3 -B tests/lex_limits_regression.py \
+            --source "$PWD/source" --baseline-source "$RUNNER_TEMP/frozen-lex-capacity-main" \
+            --out "$RUNNER_TEMP/lex-limits" --fc gfortran-${{ matrix.gnu }}
+          python3 -B tests/lex_resource_memory.py \
+            --source "$PWD/source" --out "$RUNNER_TEMP/lex-memory" --fc gfortran-${{ matrix.gnu }}
+          python3 -B tests/large_capacity/lex_capacity_test.py
+          python3 -B tests/large_capacity/lex_scale_test.py
+      - name: Bounded end-to-end lex campaign smoke
+        run: |
+          ED2_FC=gfortran-${{ matrix.gnu }} python3 -B tests/large_capacity/lex_capacity.py \
+            --profile smoke --out "$RUNNER_TEMP/lex-capacity-smoke" \
+            --memory-gib 2 --cpu-limit 2 --budget-seconds 600
+      - name: Frozen scaleup driver with dense oracle and returned-vector residual
+        env:
+          ED2_FC: gfortran-${{ matrix.gnu }}
+          ED2_FCFLAGS: '-O2 -fopenmp'
+          ED2_LIBS: '-llapack -lblas'
+        run: |
+          frozen_revision=c1ba7585b8479be6b0698cc1f55f3f8d7d473d11
+          git cat-file -e "$frozen_revision^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$frozen_revision"
+          git worktree add --detach "$RUNNER_TEMP/ed2-frozen-scaleup" "$frozen_revision"
+          test "$(git -C "$RUNNER_TEMP/ed2-frozen-scaleup" rev-parse HEAD)" = "$frozen_revision"
+          python3 -B "$RUNNER_TEMP/ed2-frozen-scaleup/tests/large_capacity/lex_scale.py" \
+            --profile smoke --out "$RUNNER_TEMP/lex-scale-smoke" \
+            --memory-gib 2 --cpu-limit 2 --budget-seconds 600
+      - name: Upload the exact validation record
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: certified-lex-gnu-${{ matrix.gnu }}
+          path: |
+            ${{ runner.temp }}/lex-limits/audit.json
+            ${{ runner.temp }}/lex-limits/source_snapshot/
+            ${{ runner.temp }}/lex-memory/**
+            ${{ runner.temp }}/lex-capacity-smoke.tar.gz
+            ${{ runner.temp }}/lex-scale-smoke.tar.gz
+            ${{ runner.temp }}/capacity-basis/audit.json
+            ${{ runner.temp }}/capacity-basis/source-snapshot/
+            ${{ runner.temp }}/lex-validation/audit.json
+            ${{ runner.temp }}/lex-validation/cases.json
+            ${{ runner.temp }}/lex-validation/source_snapshot/
+            ${{ runner.temp }}/lex-setup-v5/audit.json
+            ${{ runner.temp }}/lex-setup-v5/cases.json

@@ -1,10 +1,12 @@
 module lanczos
+  use ed2_kinds, only: index_int, blas_int, offset_int, checked_offset_add, checked_offset_product, &
+    require_memory_budget, require_allocation
   use input_param, only: real8_is_finite
   use blas_lapack_interfaces, only: dlamch, dznrm2, zdotc, dstevx, &
     zdscal, zcopy, zaxpy
   use ham2vec
   implicit none
-  integer :: ite_lancz, maxitr, dim, minitr, itrint
+  integer(index_int) :: ite_lancz, maxitr, dim, minitr, itrint
   real(8) :: lnc_ene_conv
   namelist /input_lancz/ lnc_ene_conv, maxitr, minitr, itrint
 contains
@@ -16,12 +18,14 @@ contains
   end subroutine read_lanczos_para
   !
   subroutine lanczos_routines(ene,THS,psi) 
-    use input_param, only: NODmax, NODmin, list_s, list_r, explist 
+    use input_param, only: NODmax, NODmin, list_s, list_r, explist, resident_input_payload_bytes
     real(8), allocatable, intent(out) :: ene(:)
-    integer, intent(in) :: THS
+    integer(index_int), intent(in) :: THS
     complex(8), allocatable, intent(out) :: psi(:,:)
     complex(8), allocatable :: xpsi(:,:)
     real(8) :: alpha(2), residual_norm
+    integer :: istat
+    integer(offset_int) :: planned_bytes,iterations64
     dim = THS
     allocate(ene(2))
     ene = 99.0d0
@@ -31,7 +35,19 @@ contains
     write(*,input_lancz)
     write(*,'("************************************************************************************")')
     write(*,*) "Eigen solver: Lanczos"
-    allocate(psi(dim,1))
+    if(dim<1.or.maxitr<1.or.minitr<1.or.itrint<1.or.lnc_ene_conv<=0.0d0) &
+      error stop 'Invalid Lanczos dimension, iteration counts or tolerance'
+    if(min(maxitr,dim)>huge(maxitr)/5)error stop 'Lanczos projected dimension exceeds LP64 workspace limits'
+    iterations64=int(min(maxitr,dim),offset_int)
+    planned_bytes=checked_offset_product(int(dim,offset_int),64_offset_int,'Lanczos four complex vectors')
+    planned_bytes=checked_offset_add(planned_bytes, &
+      checked_offset_add(checked_offset_product(iterations64,112_offset_int,'Lanczos projected work'), &
+      24_offset_int,'Lanczos beta endpoint and eigenvalues'),'Lanczos workspace')
+    planned_bytes=checked_offset_add(planned_bytes,resident_input_payload_bytes(.false.),'Lanczos input payload')
+    planned_bytes=checked_offset_add(planned_bytes,current_cache_payload_bytes(),'Lanczos cache payload')
+    call require_memory_budget(planned_bytes,'Conventional Lanczos')
+    allocate(psi(dim,1),stat=istat)
+    call require_allocation(istat,'Lanczos output vector')
     call lancz_eigen_val(ene(1),psi)
     write(*,'("************************************************************************************")')
     write(*,*) "total lanczos step:", ite_lancz
@@ -39,7 +55,8 @@ contains
     write(*,'("E_0 = ",es25.15)') ene(1)
     write(*,'("************************************************************************************")')
     !check_wave_vector
-    allocate(xpsi(dim,2))
+    allocate(xpsi(dim,2),stat=istat)
+    call require_allocation(istat,'Lanczos residual work vectors')
     call ham_to_vec_wave_vector(xpsi(:,1),psi(:,1),dim,NODmax,NODmin,list_s,list_r,explist) 
     call ham_to_vec_wave_vector(xpsi(:,2),xpsi(:,1),dim,NODmax,NODmin,list_s,list_r,explist) 
     alpha(1) = dble(zdotc(dim,psi(1,1),1,xpsi(1,1),1))
@@ -65,22 +82,28 @@ contains
     complex(8), intent(out) :: psi_io(dim)
     complex(8), allocatable :: psi(:,:)
     real(8), allocatable :: alpha(:), beta(:), z(:,:)
-    integer :: i, m, info, ell, il = 1, iu = 1, mitr
+    integer(index_int) :: i, mitr
+    integer(offset_int) :: ell,row
+    integer :: istat
+    integer(blas_int) :: m, info, il = 1, iu = 1
     real(8) :: tmp(2), abstol, conv, hnorm, observed_scale, vl = 0.0d0, vu = 0.0d0
     logical :: breakdown, have_previous_ritz, small_centered_residual
-    integer, allocatable :: iwork(:), ifail(:)
+    integer(blas_int), allocatable :: iwork(:), ifail(:)
     real(8), allocatable :: work(:), w(:), d(:), e(:)
     abstol = 2.0d0*dlamch('S')
     if(maxitr<1.or.minitr<1.or.itrint<1.or.lnc_ene_conv<=0.0d0) &
       error stop 'Invalid Lanczos iteration counts or tolerance'
     if(dim<1)error stop 'Lanczos requires a nonempty Hilbert space'
     ite_lancz=0
-    allocate( psi(dim,3), alpha(maxitr), beta(0:maxitr) )
-    !$omp parallel do private(i,tmp)
-    do i = 1, dim
+    mitr=min(maxitr,dim)
+    if(mitr>huge(mitr)/5)error stop 'Lanczos projected dimension exceeds LP64 workspace limits'
+    allocate(psi(dim,3),alpha(mitr),beta(0:mitr),stat=istat)
+    call require_allocation(istat,'Lanczos iteration work arrays')
+    !$omp parallel do private(tmp)
+    do row=1_offset_int,int(dim,offset_int)
       call random_number(tmp)
-      psi(i,1) = cmplx(tmp(1),tmp(2),8)
-      psi(i,1) = psi(i,1) - (0.5d0, 0.5d0)
+      psi(row,1)=cmplx(tmp(1),tmp(2),8)
+      psi(row,1)=psi(row,1)-(0.5d0,0.5d0)
     end do
     beta(0) = dznrm2( dim, psi(1,1), 1 )
     if(beta(0)<=tiny(1.0d0))error stop 'Lanczos starting vector has zero norm'
@@ -95,7 +118,7 @@ contains
       alpha(i) = dble(zdotc(dim,psi(1,1),1,psi(1,2),1))
       if(i > 1)then
         !$omp parallel do
-        do ell = 1, dim
+        do ell=1_offset_int,int(dim,offset_int)
           psi(ell,2) = psi(ell,2) - alpha(i)*psi(ell,1) - beta(i-1)*psi(ell,3)
         end do
       else
@@ -126,12 +149,14 @@ contains
       call zcopy(dim,psi(1,1),1,psi(1,3),1)
       if(.not.breakdown.and.i<mitr)then
         !$omp parallel do
-        do ell = 1, dim
+        do ell=1_offset_int,int(dim,offset_int)
           psi(ell,1) = psi(ell,2) / beta(i)
         end do
       end if
       if(i==mitr.or.breakdown.or.(i>1.and.i>=minitr.and.mod(i,itrint)==0))then
-        allocate(w(i),d(i),e(i),iwork(5*i), ifail(i), work(5*i), z(i,1))
+        if(i>huge(i)/5)error stop 'Lanczos projected dimension exceeds LP64 workspace limits'
+        allocate(w(i),d(i),e(i),iwork(5*i),ifail(i),work(5*i),z(i,1),stat=istat)
+        call require_allocation(istat,'Lanczos projected eigensolver arrays')
         if(i == 1)then
            if(.not.breakdown.and.dim>1) &
              error stop 'Lanczos iteration limit reached before convergence'
@@ -181,18 +206,18 @@ contains
       call ham_to_vec_wave_vector(psi(:,2),psi(:,1),dim,NODmax,NODmin,list_s,list_r,explist) 
       if(i > 1)then
         !$omp parallel do
-        do ell = 1, dim
+        do ell=1_offset_int,int(dim,offset_int)
           psi(ell,2) = psi(ell,2) - alpha(i)*psi(ell,1) - beta(i-1)*psi(ell,3)
         end do
       else
         !$omp parallel do
-        do ell = 1, dim
+        do ell=1_offset_int,int(dim,offset_int)
           psi(ell,2) = psi(ell,2) - alpha(i)*psi(ell,1)
         end do
       end if
       call zcopy(dim,psi(1,1),1,psi(1,3),1)
       !$omp parallel do
-      do ell = 1, dim
+      do ell=1_offset_int,int(dim,offset_int)
         psi(ell,1) = psi(ell,2) / beta(i)
       end do
       call zaxpy( dim, (1.0d0,0.0d0)*z(i+1,1), psi(1,1), 1, psi_io, 1 )

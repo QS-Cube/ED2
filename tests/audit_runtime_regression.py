@@ -10,6 +10,7 @@ import math
 import os
 from pathlib import Path
 import shlex
+import re
 import subprocess
 
 
@@ -24,6 +25,75 @@ def execute(command, work, log, env=None, input_path=None):
                                   timeout=120).returncode
 
 
+# Require an explicit exponent and whitespace-delimited columns, including
+# negative normal values with three-digit exponents. Do not repair tokens
+# or discard tiny nonzero values: exercise the actual native writers.
+SCI_REAL = re.compile(r'[+-]?\d\.\d{15}E[+-]\d{3}')
+
+
+def read_numeric_table(path, indices, width):
+    rows = []
+    for number, line in enumerate(path.read_text().splitlines(), 1):
+        fields = line.split()
+        if len(fields) != width:
+            raise ValueError('{} row {}: wrong column count'.format(path.name, number))
+        for field in fields[indices:]:
+            if not SCI_REAL.fullmatch(field):
+                raise ValueError('{} row {}: missing explicit exponent: {}'.format(
+                    path.name, number, field))
+        row = [float(field) for field in fields]
+        if not all(math.isfinite(x) for x in row):
+            raise ValueError('{} row {}: nonfinite number'.format(path.name, number))
+        rows.append(row)
+    return rows
+
+
+def check_rows(rows, expected, name):
+    if len(rows) != len(expected):
+        raise ValueError(name + ': wrong row count')
+    for actual, reference in zip(rows, expected):
+        if len(actual) != len(reference) or not all(
+                math.isclose(a, b, rel_tol=2.e-14, abs_tol=0.)
+                for a, b in zip(actual, reference)):
+            raise ValueError(name + ': numerical mismatch: ' + repr((actual, reference)))
+
+
+def check_energy_text(work, nvec):
+    values = [1.e-200, -1.e200, 0.] + [j / 16. for j in range(4, nvec + 1)]
+    expected = [[float(j), value] for j, value in enumerate(values, 1)]
+    for name, indices in (('energy.dat', 0), ('eigenvalues.dat', 1)):
+        check_rows(read_numeric_table(work / name, indices, 2), expected, name)
+
+
+def check_observable_text(work):
+    eps = 1.e-200
+    mag = [[1., 0., 0., .5, 0., 0., -.5, -eps, 0., .5],
+           [2., 0., 0., .5, 0., 0., .5, eps, 0., .5]]
+    check_rows(read_numeric_table(work / 'local_mag.dat', 1, 10), mag, 'local_mag.dat')
+    # Column-major Cartesian/ladder tensors for the two orientations.
+    xyz = [[1., 2., 0., 0., eps / 2., 0., 0., 0., -eps / 2., 0., .25],
+           [2., 1., 0., 0., -eps / 2., 0., 0., 0., eps / 2., 0., .25]]
+    check_rows(read_numeric_table(work / 'two_body_cf_xyz.dat', 2, 11), xyz, 'two_body_cf_xyz.dat')
+    def ladder(i, j, sign):
+        tensor = [.25, -sign * eps / 2., -sign * eps / 2.,
+                  sign * eps / 2., 0., 0., sign * eps / 2., 0., 0.]
+        return [i, j] + [value for x in tensor for value in (x, 0.)]
+    check_rows(read_numeric_table(work / 'two_body_cf_z+-.dat', 2, 20),
+               [ladder(1., 2., 1.), ladder(2., 1., -1.)], 'two_body_cf_z+-.dat')
+
+
+def add_checked_result(results, name, status, checker, *args):
+    result = dict(name=name, returncode=status, status='FAIL')
+    if status == 0:
+        try:
+            checker(*args)
+            result['status'] = 'PASS'
+            result['explicit_exponent_text'] = 'PASS'
+        except (OSError, ValueError) as error:
+            result['error'] = str(error)
+    results.append(result)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--repo', type=Path, default=Path(__file__).resolve().parents[1])
@@ -36,12 +106,14 @@ def main():
     results = []
     for name, sources in (
         ('io', ['source/input_param.f90', 'tests/audit_wavefunction_io.f90']),
-        ('basis', ['source/input_param.f90', 'source/state_lists.f90',
+        ('basis', ['source/input_param.f90', 'source/lex_symmetry.f90', 'source/state_lists.f90',
                    'tests/audit_basis_driver.f90']),
-        ('multivector_lm', ['source/input_param.f90', 'source/state_lists.f90',
+        ('multivector_lm', ['source/input_param.f90', 'source/lex_symmetry.f90', 'source/state_lists.f90',
                             'source/ham2vec.f90', 'source/get_expectation_values.f90',
                             'tests/audit_multivector_local_mag.f90']),
     ):
+        if (repo / 'source/ed2_kinds.f90').exists():
+            sources = ['source/ed2_kinds.f90'] + sources
         work = root / ('build-' + name)
         work.mkdir()
         compiler = shlex.split(args.fc)
@@ -64,16 +136,15 @@ def main():
         work = root / f'io-{nvec}'
         work.mkdir()
         status = execute([str(root / 'build-io/driver'), str(nvec)], work, 'stdout.log')
-        results.append(dict(name=f'io-{nvec}', returncode=status,
-                            status='PASS' if status == 0 else 'FAIL'))
+        add_checked_result(results, f'io-{nvec}', status, check_energy_text, work, nvec)
     for threads in (1, 4):
         work = root / f'multivector-lm-{threads}-threads'
         work.mkdir()
         env = dict(os.environ, OMP_NUM_THREADS=str(threads), OMP_DYNAMIC='FALSE')
         status = execute([str(root / 'build-multivector_lm/driver')],
                          work, 'stdout.log', env=env)
-        results.append(dict(name=f'multivector-lm-{threads}-threads',
-                            returncode=status, status='PASS' if status == 0 else 'FAIL'))
+        add_checked_result(results, f'multivector-lm-{threads}-threads',
+                           status, check_observable_text, work)
     # Burnside's lemma for reversal of 30 spin-1/2 sites and 0..4 deviations:
     # identity fixes sum C(30,k) states; reversal fixes sum C(15,k) for k=0..2.
     expected = (sum(math.comb(30, k) for k in range(5))

@@ -1,0 +1,102 @@
+{
+  "schema": "ed2-presto-basis-v5-archive-reviewed-v2",
+  "status": "PASS",
+  "archive_name": "ED2_PRESTO_BASISOPT_V5_results_20261206T094504Z_f8d0d0.tar.gz",
+  "archive_sha256": "6bc44508f9841217015f5cb890b6e38ed11825fe55cac45bb41039cc135678ea",
+  "jobs": [
+    {
+      "job": "31552.jpmjpr1911",
+      "records": 72,
+      "gates": 24,
+      "warmups": 12,
+      "timed": 36
+    },
+    {
+      "job": "31553.jpmjpr1911",
+      "records": 48,
+      "gates": 24,
+      "warmups": 6,
+      "timed": 18
+    },
+    {
+      "job": "31554.jpmjpr1911",
+      "records": 144,
+      "gates": 24,
+      "warmups": 30,
+      "timed": 90
+    }
+  ],
+  "records": 264,
+  "gates": 72,
+  "warmups": 48,
+  "timed": 144,
+  "groups": 48,
+  "checks": {
+    "input_sha256": 3168,
+    "output_sha256": 792,
+    "omp_probe": 15,
+    "source_receipts": 6,
+    "build_fingerprint": 3,
+    "protocol_fingerprint": 3,
+    "protocol_files": 108,
+    "campaign_manifest_files": 76,
+    "eigenvalue_file": 264,
+    "reproduced_original_analysis_files": 15
+  },
+  "source": {
+    "v4": {
+      "revision": "d5c8518d8d5347332e16c0d135902507dab6423f",
+      "archive_sha256": "adb11adadf3526faf0c8b7c337eaccd704686e0f386d35f2891492f8cb7e4b1f",
+      "lex_sha256": "fdff31af3efa7b61544d27050d089278a7111e02e4c751c8248938db3b5ece35",
+      "recorded_executable_sha256": "0b832ad63dd94e3d2fcef6076a4669a05129451318bcf5eb421c120bc803beb0"
+    },
+    "v5": {
+      "revision": "340ec891296e605950e9da1b9aa37a66ddaac5c3",
+      "archive_sha256": "43ed816f5b3bd01f42475deceeb7e92fac828848728eb570124e42e7756d749a",
+      "lex_sha256": "b595ce7e93ea1e12cdcefc62334da8cc95e185d0dcacfd287acc03869b6eb45c",
+      "recorded_executable_sha256": "aa89add545429c7fb94bfcf4383673d0e293e9962aa71fc62467b36252f98adf"
+    },
+    "normal_fortran_diff": [
+      "source/lex_symmetry.f90"
+    ],
+    "build_fingerprint": "0a61ff7fa42e52147b76efcf284215056034e285690f9c5c59b03fa270c560be"
+  },
+  "runtime": {
+    "host": "node03",
+    "cpu": "Intel Xeon Platinum 9242",
+    "physical_cores": 96,
+    "sockets": 2,
+    "numa_nodes": 4,
+    "compiler": "GNU Fortran 8.5.0",
+    "flags": "-O2 -fopenmp",
+    "blas": "OpenBLAS 0.3.34",
+    "blas_sha256": "f1424288e9ac125331102c0150b66fbd244560987779552e0e97d5cfd9de572b",
+    "blas_threads": 1,
+    "omp_places": "cores",
+    "omp_proc_bind": "close",
+    "omp_dynamic": false
+  },
+  "production": {
+    "momentum": "R (pi,pi,pi)",
+    "spin_flips": 3,
+    "start": "fixed_marshall_raw_v1",
+    "warmups_per_condition": 1,
+    "timed_per_condition": 3,
+    "residual_tolerance_J": 0.00001
+  },
+  "max_residual_J": 5.090150813575832e-7,
+  "max_ritz_rayleigh_delta_J": 8.74933903105557e-10,
+  "file_sha256": {
+    "basis-v5-31552-runs.csv": "63a83955bc3be0a76447e0540e951dc1ecde345b00a072d549f2a654f3cebf4f",
+    "basis-v5-31553-runs.csv": "0dc123367ff8507bb67a13ef7025d0e2ca4c5ca7af37883bb9e899cca7377b30",
+    "basis-v5-31554-runs.csv": "fd13504be604d2bf5e889336c28528785f597c4a3f8bca813a425c0045373ff1",
+    "basis-v5-31553-paired.csv": "1bf71e3216c601a87993fa8a51e7bc7160f2d7a2a8cc2ad3d9207320745eb842",
+    "basis-v5-31552-31554-summary.csv": "fd6bff1d2fc503198d62eda1b5c141f7efd575b3e38b16b22ce3fc0e3167d8a7"
+  },
+  "limitations": [
+    "Archive analyzer rerun reproduced 15 analysis files byte for byte. Independent archive review rehashed retained input/output files, checked runtime receipts and pinned normal sources. Retained CSV files normalize CRLF to LF; combined summary prefixes job names.",
+    "Solver binaries and final eigenvectors were not retained; executable hash receipts and logged residuals checked, not independently recomputed from binaries or eigenvectors.",
+    "Disposable builds use identical timing diagnostics and projected Marshall-sign start. Not a latest-main measurement. The shared source_base_commit label in run rows is not the variant revision.",
+    "The V4/V5 ratios pair repetition indices with identical inputs. OpenMP scaling uses ratios of per-condition medians, not paired thread-speedup ratios; the run grid uses adaptive actual chunks. Short process timings and three repetitions limit generalization; no Hx throughput or hardware-counter inference."
+  ]
+}

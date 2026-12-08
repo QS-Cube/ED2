@@ -1,5 +1,9 @@
 # Experimental direct two-pass complex CSR Hamiltonian construction
 
+This page documents the default `two_pass` direct method. The separately
+selected [`spool` method](direct-complex-csr-spool.md) generates rows once
+and trades that second generation pass for sequential scratch-file I/O.
+
 > **Upstream integration (19 November 2026):** The general ED2
 > functionality documented here is included in `QS-Cube/ED2:main` through
 > [PR #1](https://github.com/QS-Cube/ED2/pull/1). Branch names, PR numbers,
@@ -45,7 +49,7 @@ into a new, independently maintained implementation**. Instead, the
 existing ~200-line one-site/two-site transition builder becomes one
 internal `fill_cache_batch(first,last,...)` routine shared by:
 - the legacy full padded representation, with first=1, last=wk_dim;
-- the new two-pass builder, operating on fixed **64-row batches**.
+- the two-pass builder, operating on reusable **configurable batches** (64 rows by default).
 
 Within the shared row routine, every original coefficient, ordered row
 entry, phase, representative lookup and normalization formula is
@@ -55,20 +59,28 @@ unchanged. The only row-storage indexing difference is
 
 Direct mode performs:
 
-1. **Count pass.** Allocate one 64-row `wk_loc`/`wk_ele` batch,
-   generate its exact physical entries, record the number of
-   non-sentinel terms per row in `csr_rowptr`, and immediately
-   discard the batch. Repeat until all rows are counted. No
-   global padded matrix ever exists.
+1. **Count pass.** Allocate one reusable `wk_loc`/`wk_ele` batch,
+   generate its exact physical entries and record the number of
+   occupied records per row in `csr_rowptr` inside the OpenMP region.
+   After each parallel batch, form the checked serial prefix sum.
+   No global padded matrix ever exists.
 2. **Exact allocation.** Allocate `csr_target` and `csr_coeff`
    to precisely the total count. Only original target IDs and
    complex numbers are stored; no deduplication, reordering,
    truncation or tolerance pruning.
-3. **Fill pass.** Generate the same 64-row batches a second time
+3. **Fill pass.** Generate the same batches a second time
    with the **same physical formulas** and copy all occupied entries
-   to their CSR row spans in original row order. Count mismatches,
-   invalid target IDs, allocation errors or 32-bit row-offset
-   overflow fail closed.
+   to disjoint CSR row spans in original row order inside the same
+   OpenMP region. Count mismatches,
+   invalid target IDs, allocation errors, or int64 row-offset/byte-count
+   overflow fail closed. Row-pointer values and retained-entry positions
+   use int64; reduced column numbers retain their int32 LP64 range.
+
+`ED2_CSR_DIRECT_BATCH_ROWS` accepts decimal integers from 1 to 65536;
+its default remains 64 and the actual staging extent is clipped to `lv`.
+It is read only with direct construction active. The staging arrays are
+allocated once, not once per batch or pass. The new environment setting
+does not enable direct construction by itself.
 
 After both passes, `wk_loc` and `wk_ele` are **unallocated** and
 the existing complex CSR H*x action is reused, exactly as in the
@@ -97,8 +109,11 @@ other allocations. Pass 1 only needs row pointers plus one batch;
 pass 2 holds exact CSR plus one batch; therefore B+S bounds the
 simultaneously allocated cache-array payload.
 
-Local GNU14.2 N10 alternating S=1/2,S=1, full Hilbert space
+Historical local GNU14.2 N10 alternating S=1/2,S=1, full Hilbert space
 D=7776, coefficient-bound ON, one thread:
+
+These measurements used int32 row pointers. The current int64-offset layout
+adds `4*(D+1)` bytes to each CSR-containing payload, or 31,108 bytes here.
 
 | Hamiltonian | Existing full padded+CSR maximum payload | Direct CSR cache payload upper bound |
 |---|---:|---:|
@@ -152,3 +167,46 @@ journal-ready performance number, automatic default enable, or tagged
 release. The default remains the
 original padded cache, with no new externally visible
 arrays unless this explicit experimental opt-in is used.
+
+## PRESTO controlled comparison (6 December 2026)
+
+A same-node experiment (PBS job 31595) compared the exact `4eaa78b` baseline
+with the parallel-packing implementation on a 512-site periodic cubic
+spin-half Heisenberg model (`J=1`, four flips, Gamma/trivial full Oh sector).
+The reduced dimension is 125,820; the raw dimension is 2,829,877,120;
+there are 3,126,102 ordered records. Explicit `MNTE=24` is safe for this
+model only. The node had 96 physical Intel Xeon Platinum 9242 cores and
+four NUMA domains. GNU Fortran 8.5.0, `-O2 -fopenmp`, LP64 OpenBLAS,
+`OMP_PLACES=cores`, `OMP_PROC_BIND=spread`, `OMP_WAIT_POLICY=PASSIVE`,
+and one BLAS thread were used for both sources.
+
+All 60 runs (five lanes, four thread counts, three matched trials) passed.
+The actual team size, raw and reduced dimensions, maximum representative
+rank, rowptr, target and coefficient arrays, basis and complex H*x
+fingerprints agreed across all runs. The analytic-state maximum error was
+5.68e-13. Both builds passed the typed BLAS/LAPACK contract.
+
+Median construction time (seconds):
+
+| Lane | 1 thread | 8 threads | 32 threads | 96 threads |
+| --- | ---: | ---: | ---: | ---: |
+| Original direct, 64 rows | 32.5663 | 4.7052 | 3.1426 | 2.7252 |
+| New direct, 64 rows | 31.3130 | 4.5536 | 2.8223 | 2.5758 |
+| New direct, 1024 rows | 31.2701 | 4.1864 | 1.2845 | 0.6272 |
+| New direct, 4096 rows | 31.2961 | 4.1113 | 1.1519 | 0.4811 |
+| Existing padded then pack/release | 16.3030 | 2.2077 | 0.5995 | 0.2435 |
+
+At 96 threads the median of matched old/new4096 construction-time ratios
+is 5.74 (range 5.52--5.80), and of old/padded ratios 11.03 (11.03--11.37).
+New4096 reaches 65.05x strong scaling relative to its own one-thread
+median (67.8% efficiency). The maximum RSS across three 96-thread trials
+is 89.12 MiB (old64), 89.38 MiB (new4096), and 143.25 MiB (padded).
+Corresponding reported cache-array payload upper bounds are 60.62,
+62.54, and 120.58 MiB. These are distinct metrics; RSS is not the array
+payload. The measured improvement is construction only, not a solver
+speedup. All H*x timing blocks (400 calls, three blocks per run) exceeded
+0.2 seconds; median per-call timings were similar across lanes. These
+results establish the memory/time tradeoff for this workload and node,
+not a universally optimal batch size. The original padded default and
+64-row direct default are preserved. A memory-aware automatic selection
+or a one-pass low-memory builder would require separate validation.

@@ -26,12 +26,12 @@ the build log and compiler flags with the calculation results.
 
 The repository's [CITATION.cff](https://github.com/QS-Cube/ED2/blob/main/CITATION.cff)
 contains the software title and contributor metadata for citation tools.
-The approved first software version is **`v1.0.0`**. The release-source
-`CITATION.cff` records `version: 1.0.0` and
-`date-released: 2026-11-20`, matching the planned initial publication
-date. If publication is rescheduled, update that date and rerun the complete
-release checks **before** tagging. These metadata fields alone do not
-establish the existence of a release: first verify that an actual
+The approved first software version is **`v1.0.0`**. The unpublished
+candidate records `version: 1.0.0` and intentionally omits
+`date-released`: the former planned date, 20 November 2026, is not an
+actual publication date. Once the actual release date is agreed, record it
+and rerun the complete release checks **before** tagging. Metadata alone
+does not establish the existence of a release: first verify that an actual
 `v1.0.0` tag and GitHub Release exist and point to the qualified source.
 Until then, cite the full Git commit rather than a release not yet issued.
 

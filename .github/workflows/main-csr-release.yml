@@ -49,7 +49,7 @@ jobs:
           gfortran-${{ matrix.gnu }} -O2 -fopenmp -I source \
             -o "$RUNNER_TEMP/cpc-csr-release-driver" \
             tests/cpc_csr_matvec_driver.f90 \
-            source/input_param.o source/state_lists.o source/ham2vec.o \
+            source/ed2_kinds.o source/input_param.o source/lex_symmetry.o source/state_lists.o source/ham2vec.o \
             -llapack -lopenblas
       - name: Three-mode exact H-vector bits and CSR-only memory accounting
         run: |
@@ -79,7 +79,7 @@ jobs:
           gfortran-${{ matrix.gnu }} -Ofast -fopenmp -I source \
             -o "$RUNNER_TEMP/cpc-csr-release-ofast-driver" \
             tests/cpc_csr_matvec_driver.f90 \
-            source/input_param.o source/state_lists.o source/ham2vec.o \
+            source/ed2_kinds.o source/input_param.o source/lex_symmetry.o source/state_lists.o source/ham2vec.o \
             -llapack -lopenblas
           python3 -B tests/cpc_csr_release_regression.py \
             --driver "$RUNNER_TEMP/cpc-csr-release-ofast-driver" \

@@ -14,9 +14,8 @@ authors:
 repository-code: "https://github.com/QS-Cube/ED2"
 url: "https://ed2.readthedocs.io"
 
-# First versioned software release: verify that v1.0.0 was actually published.
+# Unpublished release candidate; set date-released only for the actual release.
 version: 1.0.0
-date-released: 2026-11-20
 
 license: MIT
 
