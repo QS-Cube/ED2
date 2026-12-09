@@ -1,9 +1,13 @@
 # ED2 (QS³-ED2) — v1.0.0 release notes
 
-**First versioned software release.** These notes accompany the reviewed
-`v1.0.0` source, once its tag and GitHub Release are published. Before
-publication, cite the exact Git commit instead of treating these notes
-as proof of a release.
+**First versioned software release.** The published
+[v1.0.0](https://github.com/QS-Cube/ED2/releases/tag/v1.0.0) points to
+`1514a1e9917943b5790d9f7fb938dbc11e7c3c80` and is archived at
+[Zenodo (10.5281/zenodo.24989283)](https://doi.org/10.5281/zenodo.24989283).
+Eight exact-commit workflows and 15 jobs passed; see
+[the final qualification record](docs/reference/release-qualification.md#published-v100-and-archive).
+This post-publication note on main does not alter the tagged source or
+the released distribution.
 
 ## Software and scope
 
@@ -59,12 +63,12 @@ vs historically projected ladder-correlation comparisons.
 
 ## License and source boundary
 
-The ED2 project software in this candidate is licensed under
+The ED2 project software in v1.0.0 is licensed under
 [Apache-2.0](LICENSE). The original [MIT notice](LICENSE-MIT) and
 [distribution notices](NOTICE) are included; historical and third-party
 material retains its applicable terms. See the
 [license transition review](docs/reference/license-transition.md).
-This change does not publish the candidate or alter earlier distributions.
+The post-publication documentation does not alter earlier distributions.
 
 The [candidate qualification procedure](docs/reference/release-candidate-plan.md)
 distinguishes path-filtered development CI from the full set of checks on the
@@ -113,9 +117,9 @@ python3 -B tests/release_archive_preflight.py \
 The versioned source archive and SHA-256 manifest must match the *final
 tagged commit*. GitHub automatic source snapshots are not substitutes
 for the separately tested Autotools source archive. See
-[CITATION.cff](CITATION.cff) for the approved version and, once fixed, the
-actual publication date; use a Zenodo
-DOI or CPC article DOI **only after it is actually issued**.
+[CITATION.cff](CITATION.cff) for the published release metadata and
+[the version-specific Zenodo DOI](https://doi.org/10.5281/zenodo.24989283). Do not treat a
+software DOI as a journal-article DOI.
 
 ## Historical program materials
 

@@ -13,7 +13,36 @@ from final large-run and publication evidence. The
 [figure pipeline](../vp/reproducible-figures.md) are included in source
 archives and have their own CI evidence.
 
-## Final publication gates for `v1.0.0`
+## Published v1.0.0 and archive
+
+The published [v1.0.0 tag and release](https://github.com/QS-Cube/ED2/releases/tag/v1.0.0)
+point to commit `1514a1e9917943b5790d9f7fb938dbc11e7c3c80`, tree
+`4591f2da6feee5c4d17d8d1411dfa2f28cf64051`. Eight first-attempt manual
+workflows and 15 jobs succeeded on that exact commit. The checked
+source archive was published unchanged.
+
+| Workflow | Qualified run |
+| --- | --- |
+| GNU complex CSR | [48042109707](https://github.com/QS-Cube/ED2/actions/runs/48042109707) |
+| Direct CSR | [48042154666](https://github.com/QS-Cube/ED2/actions/runs/48042154666) |
+| CSR cache release | [48042194844](https://github.com/QS-Cube/ED2/actions/runs/48042194844) |
+| Certified lex basis | [48042246477](https://github.com/QS-Cube/ED2/actions/runs/48042246477) |
+| Intel ifx / LP64 oneMKL | [48042284629](https://github.com/QS-Cube/ED2/actions/runs/48042284629) |
+| Documentation and figures | [48042330180](https://github.com/QS-Cube/ED2/actions/runs/48042330180) |
+| Source distribution | [48042365214](https://github.com/QS-Cube/ED2/actions/runs/48042365214) |
+| Full ex9 reproduction | [48042398131](https://github.com/QS-Cube/ED2/actions/runs/48042398131) |
+
+The [Zenodo version DOI](https://doi.org/10.5281/zenodo.24989283) preserves the qualified tarball,
+SHA256SUMS and source manifest. The tarball contains 412 declared inputs
+and 20 generated build files; its SHA-256 is
+`30693b88970b2d466b208636afa7a6781d23b15ffe20c9c558dba1c4fe04438c`.
+See [citation and versioning](citation-versioning.md) for release identity.
+GitHub published at 2026-12-08 21:45:56 UTC (2026-12-09 JST); the
+tagged metadata and Zenodo date use 8 December 2026. These facts are
+post-publication documentation, not a change to the qualified source or
+a new numerical test of subsequent commits.
+
+## Final publication gates for `v1.0.0` (historical preparation)
 
 1. Review a candidate branch and ensure the source tree is clean. Record its
    SHA, compiler/flags, BLAS/LAPACK implementation, operating system, and
