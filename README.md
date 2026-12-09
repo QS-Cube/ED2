@@ -2,6 +2,8 @@
 
 **Exact Diagonalization for Quantum Spin Systems**
 
+[![DOI (v1.0.0)](https://zenodo.org/badge/DOI/10.5281/zenodo.24989283.svg)](https://doi.org/10.5281/zenodo.24989283)
+
 ED2 is a Fortran code for quantum spin lattice calculations with site-dependent
 spins, anisotropic exchange, Dzyaloshinskii–Moriya interactions, fields, and
 explicit spatial-symmetry inputs. It provides dense diagonalization and
@@ -195,16 +197,22 @@ BLAS/LAPACK backend, thread settings, complete input files, solver diagnostics,
 and reference-check results. Consult
 [citation and versioning](docs/reference/citation-versioning.md),
 [release qualification](docs/reference/release-qualification.md), and
-[CITATION.cff](CITATION.cff). Until a versioned archival DOI is available, cite
-the repository with the full commit hash used for the calculation. The first approved software version is `v1.0.0`; `CITATION.cff` records
-the version. An unpublished candidate omits `date-released`; add the actual
-publication date for the final reviewed release. These fields alone do **not**
-prove that a Git tag or GitHub Release has actually been issued. Check the
-[tags](https://github.com/QS-Cube/ED2/tags) and
-[releases](https://github.com/QS-Cube/ED2/releases), and confirm the tag's
-source commit before citing it. If the release is not yet published, cite
-the full Git commit used instead. See the
-[v1.0.0 release notes](RELEASE_NOTES_v1.0.0.md) and reproducibility guide.
+[CITATION.cff](CITATION.cff).
+
+The first versioned release, [v1.0.0](https://github.com/QS-Cube/ED2/releases/tag/v1.0.0),
+is archived at Zenodo. Cite the specific software version:
+
+> H. Ueda, D. Yamamoto, T. Shimokawa, ED2 (QS³-ED2): Exact Diagonalization
+> for Quantum Spin Systems, version 1.0.0, Zenodo (2026).
+> [10.5281/zenodo.24989283](https://doi.org/10.5281/zenodo.24989283).
+
+The DOI identifies the tested source at commit
+`1514a1e9917943b5790d9f7fb938dbc11e7c3c80` and the three release files.
+The [concept DOI](https://doi.org/10.5281/zenodo.24989282) identifies the version family,
+not a fixed version. Use the exact commit and local patch for any checkout
+that differs from the released source. The DOI does not archive later
+changes to main. See the [v1.0.0 release notes](RELEASE_NOTES_v1.0.0.md)
+and reproducibility guide.
 
 ## License and maintainers
 

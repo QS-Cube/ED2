@@ -159,8 +159,12 @@ solver diagnostics, and independent reference-check results. Direct runs append
 several output tables, so keep results from distinct runs separate.
 
 The [citation and versioning guide](reference/citation-versioning.md)
-distinguishes development commits, future tagged releases, software archives,
-and journal articles. Contributor metadata is available in
+distinguishes development commits, tagged releases, software archives,
+and journal articles. The first versioned release is
+[v1.0.0](https://github.com/QS-Cube/ED2/releases/tag/v1.0.0), archived at
+[Zenodo (version DOI: 10.5281/zenodo.24989283)](https://doi.org/10.5281/zenodo.24989283).
+This DOI identifies commit `1514a1e9917943b5790d9f7fb938dbc11e7c3c80`,
+not subsequent changes to main. Contributor metadata is available in
 [CITATION.cff](https://github.com/QS-Cube/ED2/blob/main/CITATION.cff).
 
 ## License, maintainers, and support

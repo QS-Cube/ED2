@@ -7,47 +7,49 @@ to produce a scientific result.
 
 ## Current citation
 
-Until an archival software DOI or a published ED2 article is available,
-cite the repository and the complete Git commit hash:
+For the published ED2 v1.0.0 source, cite the version-specific software DOI:
 
-> ED2 (QS³-ED2): Exact Diagonalization for Quantum Spin Systems,
-> QS-Cube/ED2, GitHub repository, commit `<full-commit-hash>`.
+> H. Ueda, D. Yamamoto, T. Shimokawa, ED2 (QS³-ED2): Exact Diagonalization
+> for Quantum Spin Systems, version 1.0.0, Zenodo (2026).
+> [10.5281/zenodo.24989283](https://doi.org/10.5281/zenodo.24989283).
 
-Obtain the revision from the source checkout used to build the executable:
+| Identity | Value |
+| --- | --- |
+| GitHub release | [v1.0.0](https://github.com/QS-Cube/ED2/releases/tag/v1.0.0) |
+| Source commit | `1514a1e9917943b5790d9f7fb938dbc11e7c3c80` |
+| Version-specific DOI | [10.5281/zenodo.24989283](https://doi.org/10.5281/zenodo.24989283) |
+| Concept DOI (all versions) | [10.5281/zenodo.24989282](https://doi.org/10.5281/zenodo.24989282) |
+| GitHub publication | 2026-12-08 21:45:56 UTC (2026-12-09 06:45:56 JST) |
+| Zenodo publication date metadata | 2026-12-08 (UTC release date) |
+
+The Zenodo record preserves the exact qualified Autotools source tarball,
+its checksum and its source manifest. The repository's
+[CITATION.cff](https://github.com/QS-Cube/ED2/blob/main/CITATION.cff)
+describes the published release; the DOI does not identify subsequent
+development commits. The tag and original archive are not modified to add
+a DOI retrospectively.
+
+For another checkout or unpublished work, record the complete Git commit
+used to build the executable:
 
 ```bash
 git rev-parse HEAD
 git status --short
 ```
 
-If there are local changes, also archive the patch and the modified source
-files; a commit hash alone does not describe a modified executable. Keep
-the build log and compiler flags with the calculation results.
-
-The repository's [CITATION.cff](https://github.com/QS-Cube/ED2/blob/main/CITATION.cff)
-contains the software title and contributor metadata for citation tools.
-The approved first software version is **`v1.0.0`**. The unpublished
-candidate records `version: 1.0.0` and intentionally omits
-`date-released`: the former planned date, 20 November 2026, is not an
-actual publication date. Once the actual release date is agreed, record it
-and rerun the complete release checks **before** tagging. Metadata alone
-does not establish the existence of a release: first verify that an actual
-`v1.0.0` tag and GitHub Release exist and point to the qualified source.
-Until then, cite the full Git commit rather than a release not yet issued.
-
-The older CFF historically contained an unissued `0.1.0` version and an
-unverified `2026-01-01` release date. The Autotools `AC_INIT` package
-identifier already reads `1.0.0` and now matches the approved software
-version; it is not by itself proof of publication.
+If there are local changes, archive the patch and modified source files;
+a commit hash alone does not describe a modified executable. Keep the
+build log and compiler flags with the calculation results. Do not label
+historical benchmark results as runs of v1.0.0 unless their source matches.
 
 ## Tags, releases, and documentation versions
 
-At the 19 November 2026 documentation audit, the official repository
-published no Git tags or GitHub releases. Check the current
+The official [v1.0.0 release](https://github.com/QS-Cube/ED2/releases/tag/v1.0.0)
+now identifies a fixed source commit. Check the current
 [tags](https://github.com/QS-Cube/ED2/tags) and
 [releases](https://github.com/QS-Cube/ED2/releases) before citing a release.
 The `latest` documentation follows the configured development branch;
-it is not an immutable software version.
+`stable` may move to a newer release. Neither label is immutable.
 
 For a reproducible documentation/source comparison, record:
 
@@ -90,14 +92,13 @@ consistency, not that publication has actually occurred.
 
 ## Archival software DOI and article citation
 
-Zenodo integration is a planned way to archive versioned source releases.
-Once an archive exists, cite the DOI for the specific software version
-used and retain the source commit in the reproducibility record.
+The [v1.0.0 Zenodo archive](https://doi.org/10.5281/zenodo.24989283) is published. Use its
+version DOI for reproducibility, and the concept DOI only when referring to
+the software project across versions. Retain the source commit in either case.
 
 A software-archive DOI and a journal-article DOI identify different works.
 If an ED2 article is published, use its actual bibliographic metadata in
-addition to the versioned software citation. This page does not supply a
-placeholder DOI or assert that a CPC article has been published.
+addition to the versioned software citation. The software DOI does not imply that a CPC article has been published.
 
 ## Reproducibility checklist
 
